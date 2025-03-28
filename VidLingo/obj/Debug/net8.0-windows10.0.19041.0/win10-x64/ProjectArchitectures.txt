@@ -1,1 +1,0 @@
-D:\VidLingo\VidLingo\VidLingo.csproj;x64

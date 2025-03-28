@@ -7,3 +7,18 @@
 *.suo
 *.v2
 *.vsidx 
+**/[Bb]in/
+**/[Oo]bj/
+**/.vs/
+**/packages/
+*.user
+*.suo
+*.cache
+*.pdb
+*.dll
+*.exe
+apphost.exe
+*.runtimeconfig.json
+*.AssemblyInfo.cs
+*.csproj.nuget.*
+**/Generated\ Files/

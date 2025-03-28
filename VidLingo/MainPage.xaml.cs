@@ -13,6 +13,8 @@ namespace VidLingo
         private Dictionary<TimeSpan, string> primarySubtitles;
         private Dictionary<TimeSpan, string> secondarySubtitles;
         string videoPath = @"C:\Users\Caroline\Downloads\video.mkv";
+        private string primarySubtitlePath = @"C:\Users\Caroline\Downloads\Friends\first.srt";
+        private string secondarySubtitlePath = @"C:\Users\Caroline\Downloads\Friends\second.srt";
 
         public MainPage()
         {
@@ -25,18 +27,51 @@ namespace VidLingo
 
         private void LoadSubtitles()
         {
-            // اینجا باید فایل‌های زیرنویس خوانده شوند و به دیکشنری تبدیل شوند
-            primarySubtitles = new Dictionary<TimeSpan, string>
+            try
             {
-                { TimeSpan.FromSeconds(1), "Hello world!" },
-                { TimeSpan.FromSeconds(5), "This is a test subtitle." }
-            };
+                primarySubtitles = ParseSrtFile(primarySubtitlePath);
+                secondarySubtitles = ParseSrtFile(secondarySubtitlePath);
+            }
+            catch (Exception ex)
+            {
+                DisplayAlert("خطا", $"خطا در بارگذاری زیرنویس: {ex.Message}", "باشه");
+            }
+    
+        }
 
-            secondarySubtitles = new Dictionary<TimeSpan, string>
+        private Dictionary<TimeSpan, string> ParseSrtFile(string filePath)
+        {
+            var subtitles = new Dictionary<TimeSpan, string>();
+
+            if (!File.Exists(filePath))
+                throw new FileNotFoundException("فایل زیرنویس پیدا نشد");
+
+            var lines = File.ReadAllLines(filePath);
+            TimeSpan currentTime = TimeSpan.Zero;
+            string currentText = string.Empty;
+
+            foreach (var line in lines)
             {
-                { TimeSpan.FromSeconds(1), "سلام دنیا!" },
-                { TimeSpan.FromSeconds(5), "این یک زیرنویس آزمایشی است." }
-            };
+                if (string.IsNullOrWhiteSpace(line))
+                    continue;
+
+                if (TimeSpan.TryParse(line.Split(" --> ")[0].Replace(',', '.'), out TimeSpan time))
+                {
+                    currentTime = time;
+                }
+                else if (currentTime > TimeSpan.Zero)
+                {
+                    currentText += line + " ";
+                }
+
+                if (!string.IsNullOrEmpty(currentText) && currentTime > TimeSpan.Zero)
+                {
+                    subtitles[currentTime] = currentText.Trim();
+                    currentText = string.Empty;
+                }
+            }
+
+            return subtitles;
         }
 
         private void MediaElement_PositionChanged(object sender, EventArgs e)
