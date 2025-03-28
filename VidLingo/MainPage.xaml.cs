@@ -10,6 +10,16 @@ namespace VidLingo
 {
     public partial class MainPage : ContentPage
     {
+        private string _videoUrl;
+        public string VideoUrl
+        {
+            get => _videoUrl;
+            set
+            {
+                _videoUrl = value;
+                OnPropertyChanged();
+            }
+        }
         private Dictionary<TimeSpan, string> primarySubtitles;
         private Dictionary<TimeSpan, string> secondarySubtitles;
         string videoPath = @"C:\Users\Caroline\Downloads\video.mkv";
@@ -20,8 +30,9 @@ namespace VidLingo
         {
 
             InitializeComponent();
-            mediaElement.Source = videoPath;
-            mediaElement.PositionChanged += MediaElement_PositionChanged; // اضافه کردن این خط
+            BindingContext = this;
+            mediaElement.Source = MediaSource.FromFile(videoPath);
+            mediaElement.PositionChanged += MediaElement_PositionChanged;
             LoadSubtitles();
         }
 
@@ -88,7 +99,59 @@ namespace VidLingo
         {
             return subtitles.Where(s => s.Key <= position).OrderByDescending(s => s.Key).Select(s => s.Value).FirstOrDefault() ?? "";
         }
+        private async void BrowseButton_Clicked(object sender, EventArgs e)
+        {
+            try
+            {
+                var result = await FilePicker.Default.PickAsync(new PickOptions
+                {
+                    PickerTitle = "انتخاب فایل ویدیویی",
+                    FileTypes = new FilePickerFileType(
+                        new Dictionary<DevicePlatform, IEnumerable<string>>
+                        {
+                    { DevicePlatform.WinUI, new[] { ".mp4", ".mkv", ".webm" } },
+                    { DevicePlatform.Android, new[] { "video/*" } },
+                    { DevicePlatform.iOS, new[] { "public.movie" } }
+                        })
+                });
 
+                if (result != null)
+                {
+                    mediaElement.Source = result.FullPath;
+                }
+            }
+            catch (Exception ex)
+            {
+                await DisplayAlert("خطا", $"خطا در انتخاب فایل: {ex.Message}", "باشه");
+            }
+        }
+
+        private void LoadFromUrl(string url)
+        {
+            if (Uri.IsWellFormedUriString(url, UriKind.Absolute))
+            {
+                mediaElement.Source = MediaSource.FromUri(url);
+            }
+            else
+            {
+                DisplayAlert("خطا", "لینک وارد شده معتبر نیست", "باشه");
+            }
+        }
+
+     
+
+       
+        private void HandleUrlEntered(object sender, EventArgs e)
+        {
+            if (Uri.IsWellFormedUriString(VideoUrl, UriKind.Absolute))
+            {
+                mediaElement.Source = MediaSource.FromUri(new Uri(VideoUrl));
+            }
+            else
+            {
+                DisplayAlert("خطا", "لینک وارد شده معتبر نیست", "باشه");
+            }
+        }
         private void OnSubtitleTapped(object sender, EventArgs e)
         {
             if (sender is Microsoft.Maui.Controls.Label label)
