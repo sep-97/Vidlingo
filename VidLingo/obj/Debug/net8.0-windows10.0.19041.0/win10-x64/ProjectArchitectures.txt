@@ -1,1 +1,1 @@
-C:\Users\sepehr.ashtari\source\repos\VidLingo\VidLingo\VidLingo.csproj;x64
+D:\VidLingo\VidLingo\VidLingo.csproj;x64
