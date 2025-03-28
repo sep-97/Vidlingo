@@ -2,57 +2,100 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
-             x:Class="VidLingo.MainPage">
+             x:Class="VidLingo.MainPage"
+             FlowDirection="RightToLeft">
 
-    <Grid RowDefinitions="Auto, *" Padding="10">
+    <Grid RowDefinitions="Auto, *, Auto, Auto"
+          ColumnDefinitions="*"
+          Padding="10"
+          RowSpacing="15">
 
-        <!-- نوار ابزار انتخاب ویدیو -->
+        <!-- بخش بالایی: کنترل‌های ورودی -->
         <VerticalStackLayout Grid.Row="0" Spacing="10">
-
-            <!-- ورودی URL -->
             <Entry Placeholder="لینک ویدیو را وارد کنید..." 
                    Text="{Binding VideoUrl}"
-                   Completed="HandleUrlEntered">
-            </Entry>
+                   Completed="HandleUrlEntered"
+                   HorizontalOptions="Fill"/>
 
-            <!-- دکمه مرور فایل -->
             <Button Text="انتخاب فایل از دستگاه" 
-                    Clicked="BrowseButton_Clicked" />
-
-            
+                    Clicked="BrowseButton_Clicked"
+                    HorizontalOptions="Fill"/>
         </VerticalStackLayout>
 
-        <!-- مدیا المنت و زیرنویس‌ها -->
-        <Grid Grid.Row="1">
-            <toolkit:MediaElement x:Name="mediaElement" />
+        <!-- بخش میانی: پخش کننده ویدیو -->
+        <toolkit:MediaElement x:Name="mediaElement"
+                             Grid.Row="1"
+                             HorizontalOptions="Fill"
+                             VerticalOptions="Fill"/>
 
-            <VerticalStackLayout VerticalOptions="End"
-                                 HorizontalOptions="Center"
-                                 Spacing="10"
-                                 Padding="0,0,0,30">
+        <!-- بخش زیرنویس‌ها -->
+        <VerticalStackLayout Grid.Row="2"
+                             Spacing="8"
+                             Padding="0,20">
+            <Label x:Name="primarySubtitleLabel"
+                   Text=""
+                   FontSize="18"
+                   TextColor="White"
+                   BackgroundColor="#80000000"
+                   HorizontalOptions="Fill"
+                   Padding="10"/>
 
-                <Label x:Name="primarySubtitleLabel"
+            <Label x:Name="secondarySubtitleLabel"
+                   Text=""
+                   FontSize="16"
+                   TextColor="Yellow"
+                   BackgroundColor="#80000000"
+                   HorizontalOptions="Fill"
+                   Padding="10"/>
+        </VerticalStackLayout>
+
+        <!-- بخش پایینی: دکمه‌های کنترل و زیرنویس -->
+        <Grid Grid.Row="3"
+              ColumnDefinitions="*,*"
+              RowDefinitions="Auto,Auto"
+              ColumnSpacing="10"
+              RowSpacing="10">
+
+            <!-- دکمه‌های کنترل پخش -->
+            <HorizontalStackLayout Grid.ColumnSpan="2"
+                                   HorizontalOptions="Center"
+                                   Spacing="15">
+                <Button x:Name="playButton"
+                        Text="▶"
+                        Clicked="OnPlayPauseClicked"
+                        WidthRequest="60"/>
+
+                <Button x:Name="stopButton"
+                        Text="⏹"
+                        Clicked="OnStopClicked"
+                        WidthRequest="60"/>
+            </HorizontalStackLayout>
+
+            <!-- کنترل‌های زیرنویس -->
+            <HorizontalStackLayout Grid.Row="1"
+                                   Grid.Column="0"
+                                   Spacing="10">
+                <Button Text="زیرنویس اصلی"
+                        Clicked="SelectPrimarySubtitle_Clicked"
+                        WidthRequest="120"/>
+                <Label x:Name="primarySubtitlePathLabel"
                        Text=""
-                       FontSize="18"
-                       TextColor="White"
-                       BackgroundColor="#80000000"
-                       Padding="10">
-                    <Label.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="OnSubtitleTapped" />
-                    </Label.GestureRecognizers>
-                </Label>
+                       FontSize="14"
+                       TextColor="LightGray"/>
+            </HorizontalStackLayout>
 
-                <Label x:Name="secondarySubtitleLabel"
+            <HorizontalStackLayout Grid.Row="1"
+                                   Grid.Column="1"
+                                   Spacing="10">
+                <Button Text="زیرنویس دوم"
+                        Clicked="SelectSecondarySubtitle_Clicked"
+                        WidthRequest="120"/>
+                <Label x:Name="secondarySubtitlePathLabel"
                        Text=""
-                       FontSize="16"
-                       TextColor="Yellow"
-                       BackgroundColor="#80000000"
-                       Padding="10">
-                    <Label.GestureRecognizers>
-                        <TapGestureRecognizer Tapped="OnSubtitleTapped" />
-                    </Label.GestureRecognizers>
-                </Label>
-            </VerticalStackLayout>
+                       FontSize="14"
+                       TextColor="LightGray"/>
+            </HorizontalStackLayout>
         </Grid>
+
     </Grid>
 </ContentPage>
