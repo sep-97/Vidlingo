@@ -38,7 +38,11 @@
                    TextColor="White"
                    BackgroundColor="#80000000"
                    HorizontalOptions="Fill"
-                   Padding="10"/>
+                   Padding="10">
+                <Label.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnSubtitleTapped" />
+                </Label.GestureRecognizers>
+            </Label>
 
             <Label x:Name="secondarySubtitleLabel"
                    Text=""
@@ -46,7 +50,11 @@
                    TextColor="Yellow"
                    BackgroundColor="#80000000"
                    HorizontalOptions="Fill"
-                   Padding="10"/>
+                   Padding="10">
+                <Label.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnSubtitleTapped" />
+                </Label.GestureRecognizers>
+            </Label>
         </VerticalStackLayout>
 
         <!-- بخش پایینی: دکمه‌های کنترل و زیرنویس -->

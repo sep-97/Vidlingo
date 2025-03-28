@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
 using CommunityToolkit.Maui;
+using SkiaSharp;
+using Microsoft.Maui.Graphics.Skia;
 
 namespace VidLingo
 {
@@ -196,19 +198,59 @@ namespace VidLingo
                 DisplayAlert("خطا", "لینک وارد شده معتبر نیست", "باشه");
             }
         }
-        private void OnSubtitleTapped(object sender, EventArgs e)
+        private void OnSubtitleTapped(object sender, TappedEventArgs e)
         {
-            if (sender is Microsoft.Maui.Controls.Label label)
+            if (sender is Label label && e.GetPosition(label) is Point tapPosition)
             {
-                var tappedWord = GetTappedWord(label.Text);
-                DisplayAlert("Word Selected", tappedWord, "OK");
+                var tappedWord = GetTappedWord(label.Text, tapPosition, label);
+                DisplayAlert("کلمه انتخاب شده", tappedWord, "باشه");
             }
         }
 
-        private string GetTappedWord(string text)
+        private string GetTappedWord(string text, Point tapPosition, Label label)
         {
-            var words = text.Split(' ');
-            return words.Length > 0 ? words[0] : ""; // اینجا باید مکان دقیق کلیک شده محاسبه شود
+            string[] words = Array.Empty<string>(); // تعریف اولیه خارج از بلوک try
+
+            try
+            {
+                // اندازه‌گیری متن
+                var formattedString = new FormattedString();
+                formattedString.Spans.Add(new Span { Text = text, FontSize = label.FontSize });
+
+                var textSize = label.Measure(
+                    label.Width,
+                    double.PositiveInfinity,
+                    MeasureFlags.IncludeMargins
+                );
+
+                // محاسبه موقعیت نسبی
+                var x = tapPosition.X - (label.Width - textSize.Request.Width) / 2;
+                var y = tapPosition.Y - (label.Height - textSize.Request.Height) / 2;
+
+                // پیدا کردن کلمه بر اساس موقعیت
+                words = text.Split(' '); // مقداردهی داخل try
+                var currentX = 0.0;
+
+                using var picture = new SKPictureRecorder();
+                using var canvas = picture.BeginRecording(SKRect.Create(0, 0, 1000, 1000));
+                var paint = new SKPaint { TextSize = (float)label.FontSize };
+
+                foreach (var word in words)
+                {
+                    var wordWidth = paint.MeasureText(word + " ");
+                    if (x >= currentX && x <= currentX + wordWidth)
+                    {
+                        return word;
+                    }
+                    currentX += wordWidth;
+                }
+            }
+            catch
+            {
+                // در صورت خطا اولین کلمه برگردانده شود
+            }
+
+            return words.Length > 0 ? words[0] : "";
         }
         private async void SelectPrimarySubtitle_Clicked(object sender, EventArgs e)
         {
