@@ -75,7 +75,7 @@ Translations are automatically saved to an SQLite database:
 ## Getting Started  
 
 ### Prerequisites  
-- .NET 6.0+  
+- .NET 8.0+  
 - Docker (optional, for self-hosted translation)  
 - IDE (e.g., Visual Studio 2022)  
 
