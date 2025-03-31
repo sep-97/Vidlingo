@@ -8,6 +8,7 @@ using CommunityToolkit.Maui;
 using SkiaSharp;
 using Microsoft.Maui.Graphics.Skia;
 using VidLingo.Classes;
+using Microsoft.Maui.Layouts;
 
 namespace VidLingo
 {
@@ -201,102 +202,200 @@ namespace VidLingo
         }
         private void OnSubtitleTapped(object sender, TappedEventArgs e)
         {
-            if (sender is Label label && e.GetPosition(label) is Point tapPosition)
+            mediaElement.Pause();
+            if (sender is Label label && !string.IsNullOrEmpty(label.Text))
             {
-                ////****
-                var tappedWord = GetTappedWord(label.Text, tapPosition, label);
-                DisplayAlert("کلمه انتخاب شده", tappedWord, "باشه");
+                ShowWordSelectionPopup(label.Text);
+            }
+            mediaElement.Pause();
+        }
+        private async Task SaveWordToFile(string word)
+        {
+            try
+            {
+                // Define the file path - adjust as needed for your application
+                string fileName = "clicked_words.txt";
+                string filePath = FileHelper.GetFilePath(fileName);
+
+
+                // Append to file (create if it doesn't exist)
+                using (StreamWriter writer = new StreamWriter(filePath, true))
+                {
+                    // Add timestamp if desired
+                    string timestamp = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss");
+                    await writer.WriteLineAsync($"[{timestamp}] {word}");
+                }
+
+                // Log the file path for debugging
+                System.Diagnostics.Debug.WriteLine($"Word saved to: {filePath}");
+            }
+            catch (Exception ex)
+            {
+                await DisplayAlert("خطا", $"خطا در ذخیره کلمه: {ex.Message}", "باشه");
             }
         }
+        private async void ShowWordSelectionPopup(string subtitleText)
+        {
+            try
+            {
+                // Split the subtitle text into words
+                var words = subtitleText.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (words.Length == 0)
+                    return;
 
+                // Create a popup dialog with the CommunityToolkit.Maui.Views
+                var popup = new Popup
+                {
+                    Size = new Size(320, 400),
+                    Color = Colors.Transparent
+                };
+
+                // Create a frame for the popup content
+                var frame = new Frame
+                {
+                    BackgroundColor = Colors.DarkGray,
+                    CornerRadius = 10,
+                    Padding = new Thickness(15),
+                    HasShadow = true
+                };
+
+                // Content layout
+                var layout = new VerticalStackLayout
+                {
+                    Spacing = 10
+                };
+
+                // Title
+                layout.Add(new Label
+                {
+                    Text = "انتخاب کلمه برای ترجمه",
+                    FontSize = 18,
+                    TextColor = Colors.White,
+                    HorizontalOptions = LayoutOptions.Center,
+                    Margin = new Thickness(0, 0, 0, 10)
+                });
+
+                // Words container
+                var wordsContainer = new FlexLayout
+                {
+                    Wrap = FlexWrap.Wrap,
+                    JustifyContent = FlexJustify.SpaceAround
+                };
+
+                foreach (var word in words)
+                {
+                    var button = new Button
+                    {
+                        Text = word,
+                        WidthRequest = 80,
+                        Margin = new Thickness(5),
+                        FontSize = 14
+                    };
+
+                    button.Clicked += (s, e) =>
+                    {
+                        var translation = Translator.TranslateText(word);
+                        DisplayAlert("ترجمه", $"{word} ➔ {translation}", "تایید"); 
+                        SaveWordToFile($"{word} ➔ {translation}");
+                        popup.Close();
+                    };
+
+                    wordsContainer.Add(button);
+                }
+
+                // Add scrolling if needed
+                var scrollView = new ScrollView
+                {
+                    Content = wordsContainer,
+                    HeightRequest = 300
+                };
+
+                layout.Add(scrollView);
+
+                // Close button
+                var closeButton = new Button
+                {
+                    Text = "بستن",
+                    TextColor = Colors.White,
+                    BackgroundColor = Colors.DarkRed,
+                    Margin = new Thickness(0, 10, 0, 0)
+                };
+
+                closeButton.Clicked += (s, e) => popup.Close();
+                layout.Add(closeButton);
+
+                // Set the content
+                frame.Content = layout;
+                popup.Content = frame;
+
+                // Show the popup
+                await this.ShowPopupAsync(popup);
+            }
+            catch (Exception ex)
+            {
+                await DisplayAlert("خطا", $"خطا در نمایش پنجره انتخاب کلمه: {ex.Message}", "باشه");
+            }
+        }
         private string GetTappedWord(string text, Point tapPosition, Label label)
         {
             if (string.IsNullOrEmpty(text))
                 return "";
-
-            string[] words = text.Split(' ');
-            if (words.Length == 0)
-                return "";
-
             try
             {
-                // Create a new Label for each word to measure their widths
-                Label[] wordLabels = new Label[words.Length];
-                double totalWidth = 0;
-                double[] wordWidths = new double[words.Length];
+                // Split the text into words
+                string[] words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                if (words.Length == 0)
+                    return "";
 
-                // Calculate word positions within the text
-                for (int i = 0; i < words.Length; i++)
-                {
-                    wordLabels[i] = new Label
-                    {
-                        Text = words[i],
-                        FontSize = label.FontSize,
-                        FontFamily = label.FontFamily
-                    };
+                // Get the relative position within the label
+                double relativeX = tapPosition.X;
+                double labelWidth = label.Width;
 
-                    var size = wordLabels[i].Measure(double.PositiveInfinity, double.PositiveInfinity);
-                    wordWidths[i] = size.Request.Width;
-                    totalWidth += wordWidths[i];
-                }
+                // Simple approximation based on relative position and text alignment
+                double normalizedPosition;
 
-                // Account for spacing between words
-                double wordSpacing = label.FontSize * 0.3; // Approximate space width
-                totalWidth += (words.Length - 1) * wordSpacing;
-
-                // Calculate horizontal alignment offset (for HorizontalTextAlignment = End)
-                double startX = 0;
                 if (label.HorizontalTextAlignment == TextAlignment.End)
                 {
-                    startX = label.Width - totalWidth;
+                    // For RTL text, normalize position from right to left
+                    normalizedPosition = 1.0 - (relativeX / labelWidth);
                 }
                 else if (label.HorizontalTextAlignment == TextAlignment.Center)
                 {
-                    startX = (label.Width - totalWidth) / 2;
+                    // For centered text, offset from center
+                    normalizedPosition = (relativeX - (labelWidth / 2)) / labelWidth + 0.5;
                 }
-
-                // Find the word at the tap position
-                double currentX = startX;
-                for (int i = 0; i < words.Length; i++)
+                else
                 {
-                    double wordWidth = wordWidths[i];
-                    if (tapPosition.X >= currentX && tapPosition.X <= currentX + wordWidth + (i < words.Length - 1 ? wordSpacing : 0))
-                    {
-                        var translation = Translator.TranslateText(words[i]);
-                        return $"{words[i]} ➔ {translation}";
-                    }
-
-                    currentX += wordWidth + wordSpacing;
+                    // Default LTR alignment
+                    normalizedPosition = relativeX / labelWidth;
                 }
 
-                // If no word was found at the exact position, return the closest word
-                double minDistance = double.MaxValue;
-                int closestWordIndex = 0;
+                // Clamp to valid range
+                normalizedPosition = Math.Max(0, Math.Min(1, normalizedPosition));
 
-                currentX = startX;
-                for (int i = 0; i < words.Length; i++)
-                {
-                    double wordCenter = currentX + wordWidths[i] / 2;
-                    double distance = Math.Abs(tapPosition.X - wordCenter);
+                // Estimate word index based on normalized position
+                int estimatedIndex = (int)(normalizedPosition * words.Length);
 
-                    if (distance < minDistance)
-                    {
-                        minDistance = distance;
-                        closestWordIndex = i;
-                    }
+                // Ensure the index is within bounds
+                estimatedIndex = Math.Max(0, Math.Min(words.Length - 1, estimatedIndex));
 
-                    currentX += wordWidths[i] + wordSpacing;
-                }
-
-                var closestTranslation = Translator.TranslateText(words[closestWordIndex]);
-                return $"{words[closestWordIndex]} ➔ {closestTranslation}";
+                // Translate the estimated word
+                var translation = Translator.TranslateText(words[estimatedIndex]); 
+                return $"{words[estimatedIndex]} ➔ {translation}";
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error in GetTappedWord: {ex.Message}");
-                // If any error occurs, just return the first word
-                var translation = Translator.TranslateText(words[0]);
-                return $"{words[0]} ➔ {translation}";
+
+                // Fallback - return first word translation
+                if (text.Length > 0)
+                {
+                    var firstWord = text.Split(' ').FirstOrDefault() ?? text;
+                    var translation = Translator.TranslateText(firstWord);
+                    return $"{firstWord} ➔ {translation}";
+                }
+
+                return "No text selected";
             }
         }
         private async void SelectPrimarySubtitle_Clicked(object sender, EventArgs e)

@@ -11,7 +11,7 @@ namespace VidLingo.Classes
     {
         private static readonly HttpClient httpClient = new HttpClient();
 
-        public static string TranslateText(string text, string targetLang = "en")
+        public static string TranslateText(string text, string targetLang = "fa")
         {
             try
             {

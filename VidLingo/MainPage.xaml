@@ -41,7 +41,7 @@
                    BackgroundColor="#80000000"
                    HorizontalOptions="Fill"
                    Padding="10"
-                   HorizontalTextAlignment="End">
+                   HorizontalTextAlignment="Center">
                 <Label.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnSubtitleTapped" />
                 </Label.GestureRecognizers>
@@ -54,7 +54,7 @@
                    BackgroundColor="#80000000"
                    HorizontalOptions="Fill"
                    Padding="10"
-                   HorizontalTextAlignment="End">
+                   HorizontalTextAlignment="Center">
                 <Label.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnSubtitleTapped" />
                 </Label.GestureRecognizers>
