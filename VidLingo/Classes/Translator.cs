@@ -1,45 +1,59 @@
 ﻿using Newtonsoft.Json;
-using System;
-using System.Collections.Generic;
-using System.Linq;
+using System.Net;
+using System.Net.Http;
 using System.Text;
-using System.Threading.Tasks;
+using System.Text.Json;
+
 
 namespace VidLingo.Classes
 {
-    class Translator
+    static class Translator
     {
         private static readonly HttpClient httpClient = new HttpClient();
 
-        public static async Task<string> TranslateTextAsync(string text, string sourceLanguage, string targetLanguage)
+        public static string TranslateText(string text, string targetLang = "en")
         {
-            var url = "https://libretranslate.com/translate";
-
-            // Create the JSON payload
-            var payload = new
-            {
-                q = text,
-                source = sourceLanguage,
-                target = targetLanguage
-            };
-
-            var jsonPayload = JsonConvert.SerializeObject(payload);
-            var content = new StringContent(jsonPayload, Encoding.UTF8, "application/json");
-
             try
             {
-                // Send the POST request
-                var response = await httpClient.PostAsync(url, content);
-                response.EnsureSuccessStatusCode(); // Throw if not a success code
+                // ساخت URL و پارامترها
+                string url = "http://localhost:5000/translate";
+                string postData = $"q={Uri.EscapeDataString(text)}" +
+                                  $"&source=auto" +
+                                  $"&target={targetLang}" +
+                                  $"&format=text" +
+                                  $"&alternatives=3";
 
-                // Read and return the response content
-                var responseContent = await response.Content.ReadAsStringAsync();
-                return responseContent;
+                // ساخت درخواست
+                HttpWebRequest request = (HttpWebRequest)WebRequest.Create(url);
+                request.Method = "POST";
+                request.ContentType = "application/x-www-form-urlencoded";
+                request.ContentLength = Encoding.UTF8.GetByteCount(postData);
+
+                // ارسال داده‌ها
+                using (Stream stream = request.GetRequestStream())
+                {
+                    byte[] postBytes = Encoding.UTF8.GetBytes(postData);
+                    stream.Write(postBytes, 0, postBytes.Length);
+                }
+
+                // دریافت پاسخ
+                using HttpWebResponse response = (HttpWebResponse)request.GetResponse();
+                using StreamReader reader = new StreamReader(response.GetResponseStream());
+
+                var jsonResponse = reader.ReadToEnd(); 
+
+                var result = JsonConvert.DeserializeObject<TranslationResponse>(jsonResponse);
+                 
+                return result?.TranslatedText ?? "خطا در دریافت ترجمه";
+            }
+            catch (WebException ex)
+            {
+                using StreamReader reader = new StreamReader(ex.Response?.GetResponseStream() ?? Stream.Null);
+                return $"خطا: {reader.ReadToEnd()}";
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"An error occurred: {ex.Message}");
-                return null;
+                return $"خطا: {ex.Message}";
             }
         }
     }

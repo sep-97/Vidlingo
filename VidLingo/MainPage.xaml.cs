@@ -7,6 +7,7 @@ using System.Text.RegularExpressions;
 using CommunityToolkit.Maui;
 using SkiaSharp;
 using Microsoft.Maui.Graphics.Skia;
+using VidLingo.Classes;
 
 namespace VidLingo
 {
@@ -202,6 +203,7 @@ namespace VidLingo
         {
             if (sender is Label label && e.GetPosition(label) is Point tapPosition)
             {
+                ////****
                 var tappedWord = GetTappedWord(label.Text, tapPosition, label);
                 DisplayAlert("کلمه انتخاب شده", tappedWord, "باشه");
             }
@@ -209,48 +211,93 @@ namespace VidLingo
 
         private string GetTappedWord(string text, Point tapPosition, Label label)
         {
-            string[] words = Array.Empty<string>(); // تعریف اولیه خارج از بلوک try
+            if (string.IsNullOrEmpty(text))
+                return "";
+
+            string[] words = text.Split(' ');
+            if (words.Length == 0)
+                return "";
 
             try
             {
-                // اندازه‌گیری متن
-                var formattedString = new FormattedString();
-                formattedString.Spans.Add(new Span { Text = text, FontSize = label.FontSize });
+                // Create a new Label for each word to measure their widths
+                Label[] wordLabels = new Label[words.Length];
+                double totalWidth = 0;
+                double[] wordWidths = new double[words.Length];
 
-                var textSize = label.Measure(
-                    label.Width,
-                    double.PositiveInfinity,
-                    MeasureFlags.IncludeMargins
-                );
-
-                // محاسبه موقعیت نسبی
-                var x = tapPosition.X - (label.Width - textSize.Request.Width) / 2;
-                var y = tapPosition.Y - (label.Height - textSize.Request.Height) / 2;
-
-                // پیدا کردن کلمه بر اساس موقعیت
-                words = text.Split(' '); // مقداردهی داخل try
-                var currentX = 0.0;
-
-                using var picture = new SKPictureRecorder();
-                using var canvas = picture.BeginRecording(SKRect.Create(0, 0, 1000, 1000));
-                var paint = new SKPaint { TextSize = (float)label.FontSize };
-
-                foreach (var word in words)
+                // Calculate word positions within the text
+                for (int i = 0; i < words.Length; i++)
                 {
-                    var wordWidth = paint.MeasureText(word + " ");
-                    if (x >= currentX && x <= currentX + wordWidth)
+                    wordLabels[i] = new Label
                     {
-                        return word;
-                    }
-                    currentX += wordWidth;
-                }
-            }
-            catch
-            {
-                // در صورت خطا اولین کلمه برگردانده شود
-            }
+                        Text = words[i],
+                        FontSize = label.FontSize,
+                        FontFamily = label.FontFamily
+                    };
 
-            return words.Length > 0 ? words[0] : "";
+                    var size = wordLabels[i].Measure(double.PositiveInfinity, double.PositiveInfinity);
+                    wordWidths[i] = size.Request.Width;
+                    totalWidth += wordWidths[i];
+                }
+
+                // Account for spacing between words
+                double wordSpacing = label.FontSize * 0.3; // Approximate space width
+                totalWidth += (words.Length - 1) * wordSpacing;
+
+                // Calculate horizontal alignment offset (for HorizontalTextAlignment = End)
+                double startX = 0;
+                if (label.HorizontalTextAlignment == TextAlignment.End)
+                {
+                    startX = label.Width - totalWidth;
+                }
+                else if (label.HorizontalTextAlignment == TextAlignment.Center)
+                {
+                    startX = (label.Width - totalWidth) / 2;
+                }
+
+                // Find the word at the tap position
+                double currentX = startX;
+                for (int i = 0; i < words.Length; i++)
+                {
+                    double wordWidth = wordWidths[i];
+                    if (tapPosition.X >= currentX && tapPosition.X <= currentX + wordWidth + (i < words.Length - 1 ? wordSpacing : 0))
+                    {
+                        var translation = Translator.TranslateText(words[i]);
+                        return $"{words[i]} ➔ {translation}";
+                    }
+
+                    currentX += wordWidth + wordSpacing;
+                }
+
+                // If no word was found at the exact position, return the closest word
+                double minDistance = double.MaxValue;
+                int closestWordIndex = 0;
+
+                currentX = startX;
+                for (int i = 0; i < words.Length; i++)
+                {
+                    double wordCenter = currentX + wordWidths[i] / 2;
+                    double distance = Math.Abs(tapPosition.X - wordCenter);
+
+                    if (distance < minDistance)
+                    {
+                        minDistance = distance;
+                        closestWordIndex = i;
+                    }
+
+                    currentX += wordWidths[i] + wordSpacing;
+                }
+
+                var closestTranslation = Translator.TranslateText(words[closestWordIndex]);
+                return $"{words[closestWordIndex]} ➔ {closestTranslation}";
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Error in GetTappedWord: {ex.Message}");
+                // If any error occurs, just return the first word
+                var translation = Translator.TranslateText(words[0]);
+                return $"{words[0]} ➔ {translation}";
+            }
         }
         private async void SelectPrimarySubtitle_Clicked(object sender, EventArgs e)
         {

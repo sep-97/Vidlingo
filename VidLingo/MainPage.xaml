@@ -15,11 +15,13 @@
             <Entry Placeholder="لینک ویدیو را وارد کنید..." 
                    Text="{Binding VideoUrl}"
                    Completed="HandleUrlEntered"
-                   HorizontalOptions="Fill"/>
+                   HorizontalOptions="Fill"
+                   />
 
             <Button Text="انتخاب فایل از دستگاه" 
                     Clicked="BrowseButton_Clicked"
-                    HorizontalOptions="Fill"/>
+                    HorizontalOptions="Fill"
+                    />
         </VerticalStackLayout>
 
         <!-- بخش میانی: پخش کننده ویدیو -->
@@ -38,7 +40,8 @@
                    TextColor="White"
                    BackgroundColor="#80000000"
                    HorizontalOptions="Fill"
-                   Padding="10">
+                   Padding="10"
+                   HorizontalTextAlignment="End">
                 <Label.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnSubtitleTapped" />
                 </Label.GestureRecognizers>
@@ -50,7 +53,8 @@
                    TextColor="Yellow"
                    BackgroundColor="#80000000"
                    HorizontalOptions="Fill"
-                   Padding="10">
+                   Padding="10"
+                   HorizontalTextAlignment="End">
                 <Label.GestureRecognizers>
                     <TapGestureRecognizer Tapped="OnSubtitleTapped" />
                 </Label.GestureRecognizers>
@@ -66,44 +70,53 @@
 
             <!-- دکمه‌های کنترل پخش -->
             <HorizontalStackLayout Grid.ColumnSpan="2"
-                                   HorizontalOptions="Center"
+                                   HorizontalOptions="End"
                                    Spacing="15">
-                <Button x:Name="playButton"
-                        Text="▶"
-                        Clicked="OnPlayPauseClicked"
-                        WidthRequest="60"/>
-
                 <Button x:Name="stopButton"
                         Text="⏹"
                         Clicked="OnStopClicked"
-                        WidthRequest="60"/>
+                        WidthRequest="60"
+                        HorizontalOptions="End"/>
+
+                <Button x:Name="playButton"
+                        Text="▶"
+                        Clicked="OnPlayPauseClicked"
+                        WidthRequest="60"
+                        HorizontalOptions="End"/>
             </HorizontalStackLayout>
 
             <!-- کنترل‌های زیرنویس -->
             <HorizontalStackLayout Grid.Row="1"
                                    Grid.Column="0"
-                                   Spacing="10">
-                <Button Text="زیرنویس اصلی"
-                        Clicked="SelectPrimarySubtitle_Clicked"
-                        WidthRequest="120"/>
+                                   Spacing="10"
+                                   HorizontalOptions="End">
                 <Label x:Name="primarySubtitlePathLabel"
                        Text=""
                        FontSize="14"
-                       TextColor="LightGray"/>
+                       TextColor="LightGray"
+                       HorizontalOptions="End"/>
+
+                <Button Text="زیرنویس اصلی"
+                        Clicked="SelectPrimarySubtitle_Clicked"
+                        WidthRequest="120"
+                        HorizontalOptions="End"/>
             </HorizontalStackLayout>
 
             <HorizontalStackLayout Grid.Row="1"
                                    Grid.Column="1"
-                                   Spacing="10">
-                <Button Text="زیرنویس دوم"
-                        Clicked="SelectSecondarySubtitle_Clicked"
-                        WidthRequest="120"/>
+                                   Spacing="10"
+                                   HorizontalOptions="End">
                 <Label x:Name="secondarySubtitlePathLabel"
                        Text=""
                        FontSize="14"
-                       TextColor="LightGray"/>
+                       TextColor="LightGray"
+                       HorizontalOptions="End"/>
+
+                <Button Text="زیرنویس دوم"
+                        Clicked="SelectSecondarySubtitle_Clicked"
+                        WidthRequest="120"
+                        HorizontalOptions="End"/>
             </HorizontalStackLayout>
         </Grid>
-
     </Grid>
 </ContentPage>
