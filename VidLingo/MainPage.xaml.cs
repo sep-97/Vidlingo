@@ -9,12 +9,26 @@ using SkiaSharp;
 using Microsoft.Maui.Graphics.Skia;
 using VidLingo.Classes;
 using Microsoft.Maui.Layouts;
+using VidLingo.Extensions;
+using VidLingo.Services;
+#if WINDOWS
+using Microsoft.UI;
+using Microsoft.UI.Windowing;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Input;
+using WinRT.Interop;  
+#endif 
+
 
 namespace VidLingo
 {
     public partial class MainPage : ContentPage
     {
+        private bool _isFullScreen = false;
+        private bool _isPlaying = false;
+        private string _savePathFile = string.Empty;
         private string _videoUrl;
+        private readonly IFolderPicker _folderPicker;
         public string VideoUrl
         {
             get => _videoUrl;
@@ -25,15 +39,94 @@ namespace VidLingo
             }
         }
         private Dictionary<TimeSpan, string> primarySubtitles;
-        private Dictionary<TimeSpan, string> secondarySubtitles; 
+        private Dictionary<TimeSpan, string> secondarySubtitles;
 
-        public MainPage()
+        public MainPage(IFolderPicker folderPicker)
         {
 
             InitializeComponent();
-            BindingContext = this; 
+            BindingContext = this;
             mediaElement.PositionChanged += MediaElement_PositionChanged; 
+            _folderPicker = folderPicker;
+
         }
+        private void ToggleFullScreen_Clicked(object sender, EventArgs e)
+        {
+            _isFullScreen = !_isFullScreen;
+
+        #if WINDOWS
+        var window = App.Current.Windows.FirstOrDefault();
+        if (window?.Handler?.PlatformView is Microsoft.UI.Xaml.Window winUIWindow)
+        {
+            winUIWindow.DispatcherQueue.TryEnqueue(() =>
+            {
+                var windowHandle = WinRT.Interop.WindowNative.GetWindowHandle(winUIWindow);
+                var appWindow = Microsoft.UI.Windowing.AppWindow.GetFromWindowId(
+                    Microsoft.UI.Win32Interop.GetWindowIdFromWindow(windowHandle)
+                );
+
+                appWindow.SetPresenter(_isFullScreen
+                    ? Microsoft.UI.Windowing.AppWindowPresenterKind.FullScreen
+                    : Microsoft.UI.Windowing.AppWindowPresenterKind.Overlapped);
+            });
+
+            // بررسی اگر قبلاً تنظیم نشده باشد
+            if (!_isFullScreen)
+            {  
+                        var rootFrame = winUIWindow.Content as FrameworkElement;
+                        rootFrame.KeyDown += (s, args) =>
+                        {
+                            if (args.Key == Windows.System.VirtualKey.Escape)
+                            {
+                                ToggleFullScreen_Clicked(this, EventArgs.Empty);
+                            }
+                        };
+            }
+        } 
+        #endif
+
+
+            // تغییر اندازه مدیا پلیر و نمایش زیرنویس در تمام صفحه
+            if (_isFullScreen)
+            {
+                mediaElement.WidthRequest = DeviceDisplay.MainDisplayInfo.Width;
+                mediaElement.HeightRequest = DeviceDisplay.MainDisplayInfo.Height;
+                controlBars.IsVisible = false;
+            }
+            else
+            {
+                mediaElement.WidthRequest = -1;
+                mediaElement.HeightRequest = -1;
+                controlBars.IsVisible = true;
+            }
+        }
+
+        private void PlayPause_Clicked(object sender, EventArgs e)
+        {
+            if (_isPlaying)
+            {
+                mediaElement.Pause();
+                ((Button)sender).Text = "▶";
+            }
+            else
+            {
+                mediaElement.Play();
+                ((Button)sender).Text = "⏸";
+            }
+            _isPlaying = !_isPlaying;
+        }
+        private void Play_Clicked(object sender, EventArgs e) => mediaElement.Play();
+        private void Pause_Clicked(object sender, EventArgs e) => mediaElement.Pause();
+        private void Stop_Clicked(object sender, EventArgs e) => mediaElement.Stop();
+
+        //private void SeekForward_Clicked(object sender, EventArgs e)
+        //{
+        //    if (mediaElement.Duration.HasValue)
+        //    {
+        //        var newPosition = mediaElement.Position + TimeSpan.FromSeconds(10);
+        //        mediaElement.Position = newPosition > mediaElement.Duration ? mediaElement.Duration : newPosition;
+        //    }
+        //}
 
         private void OnPlayPauseClicked(object sender, EventArgs e)
         {
@@ -48,12 +141,12 @@ namespace VidLingo
                 //playButton.Text = "⏸";
             }
         }
- 
-         
+
+
         private void OnStopClicked(object sender, EventArgs e)
         {
             mediaElement.Stop();
-           // playButton.Text = "▶";
+            // playButton.Text = "▶";
         }
         private Dictionary<TimeSpan, string> ParseSrtFile(string filePath)
         {
@@ -162,9 +255,9 @@ namespace VidLingo
             }
         }
 
-     
 
-       
+
+
         private void HandleUrlEntered(object sender, EventArgs e)
         {
             if (Uri.IsWellFormedUriString(VideoUrl, UriKind.Absolute))
@@ -176,7 +269,7 @@ namespace VidLingo
                 DisplayAlert("خطا", "لینک وارد شده معتبر نیست", "باشه");
             }
         }
-        private void OnSubtitleTapped(object sender, TappedEventArgs e)
+        private void OnSubtitleTapped(object sender, Microsoft.Maui.Controls.TappedEventArgs e)
         {
             mediaElement.Pause();
             if (sender is Label label && !string.IsNullOrEmpty(label.Text))
@@ -189,9 +282,12 @@ namespace VidLingo
         {
             try
             {
+                var videoPath = (mediaElement.Source as FileMediaSource)?.Path;
+                var defaultFileName = GenerateFileName(videoPath);
+
                 // Define the file path - adjust as needed for your application
-                string fileName = "clicked_words.txt";
-                string filePath = FileHelper.GetFilePath(fileName);
+                string fileName = defaultFileName??"clicked_words.txt";
+                string filePath = string.IsNullOrEmpty(_savePathFile) ?  FileHelper.GetFilePath(fileName) : defaultFileName ;
 
 
                 // Append to file (create if it doesn't exist)
@@ -223,15 +319,15 @@ namespace VidLingo
                 var popup = new Popup
                 {
                     Size = new Size(320, 400),
-                    Color = Colors.Transparent
+                    Color = Microsoft.Maui.Graphics.Colors.Transparent
                 };
 
                 // Create a frame for the popup content
                 var frame = new Frame
                 {
-                    BackgroundColor = Colors.DarkGray,
+                    BackgroundColor = Microsoft.Maui.Graphics.Colors.DarkGray,
                     CornerRadius = 10,
-                    Padding = new Thickness(15),
+                    Padding = new Microsoft.Maui.Thickness(15),
                     HasShadow = true
                 };
 
@@ -246,9 +342,9 @@ namespace VidLingo
                 {
                     Text = "انتخاب کلمه برای ترجمه",
                     FontSize = 18,
-                    TextColor = Colors.White,
+                    TextColor = Microsoft.Maui.Graphics.Colors.White,
                     HorizontalOptions = LayoutOptions.Center,
-                    Margin = new Thickness(0, 0, 0, 10)
+                    Margin = new Microsoft.Maui.Thickness(0, 0, 0, 10)
                 });
 
                 // Words container
@@ -264,14 +360,14 @@ namespace VidLingo
                     {
                         Text = word,
                         WidthRequest = 80,
-                        Margin = new Thickness(5),
+                        Margin = new Microsoft.Maui.Thickness(5),
                         FontSize = 14
                     };
 
                     button.Clicked += (s, e) =>
                     {
-                        var translation = Translator.TranslateText(word);
-                        DisplayAlert("ترجمه", $"{word} ➔ {translation}", "تایید"); 
+                        var translation = Translator.TranslateText(word.RemoveSpecialCharacters());
+                        DisplayAlert("ترجمه", $"{word.RemoveSpecialCharacters()} ➔ {translation}", "تایید");
                         SaveWordToFile($"{word} ➔ {translation}");
                         popup.Close();
                     };
@@ -292,9 +388,9 @@ namespace VidLingo
                 var closeButton = new Button
                 {
                     Text = "بستن",
-                    TextColor = Colors.White,
-                    BackgroundColor = Colors.DarkRed,
-                    Margin = new Thickness(0, 10, 0, 0)
+                    TextColor = Microsoft.Maui.Graphics.Colors.White,
+                    BackgroundColor = Microsoft.Maui.Graphics.Colors.DarkRed,
+                    Margin = new Microsoft.Maui.Thickness(0, 10, 0, 0)
                 };
 
                 closeButton.Clicked += (s, e) => popup.Close();
@@ -311,6 +407,59 @@ namespace VidLingo
             {
                 await DisplayAlert("خطا", $"خطا در نمایش پنجره انتخاب کلمه: {ex.Message}", "باشه");
             }
+        }
+        // متد برای به روزرسانی خودکار موقعیت
+        private void SetupMediaElementEvents()
+        {
+            mediaElement.PositionChanged += (sender, e) =>
+            {
+                Device.BeginInvokeOnMainThread(() =>
+                {
+                    currentTimeLabel.Text = mediaElement.Position.ToString(@"mm\:ss");
+
+                    if (mediaElement.Duration > TimeSpan.Zero)
+                    {
+                        progressSlider.Value = mediaElement.Position.TotalSeconds / mediaElement.Duration.TotalSeconds;
+                    }
+                });
+            };
+
+            mediaElement.MediaOpened += (sender, e) =>
+            {
+                Device.BeginInvokeOnMainThread(() =>
+                {
+                    if (mediaElement.Duration > TimeSpan.Zero)
+                    {
+                        durationLabel.Text = mediaElement.Duration.ToString(@"mm\:ss");
+                        progressSlider.Maximum = mediaElement.Duration.TotalSeconds;
+                    }
+                });
+            };
+        }
+
+        // متد تغییر موقعیت با Slider
+        private async void OnProgressSliderValueChanged(object sender, ValueChangedEventArgs e)
+        {
+            if (mediaElement.Duration> TimeSpan.Zero)
+            {
+                var newPosition = TimeSpan.FromSeconds(e.NewValue * mediaElement.Duration.TotalSeconds);
+                await mediaElement.SeekTo(newPosition);
+            }
+        }
+
+        private async void SeekForward_Clicked(object sender, EventArgs e)
+        {
+            if (mediaElement.Duration > TimeSpan.Zero)
+            {
+                var newPosition = mediaElement.Position + TimeSpan.FromSeconds(10);
+                await mediaElement.SeekTo(newPosition > mediaElement.Duration ? mediaElement.Duration : newPosition);
+            }
+        }
+
+        private async void SeekBackward_Clicked(object sender, EventArgs e)
+        {
+            var newPosition = mediaElement.Position - TimeSpan.FromSeconds(10);
+            await mediaElement.SeekTo(newPosition < TimeSpan.Zero ? TimeSpan.Zero : newPosition);
         }
         private string GetTappedWord(string text, Point tapPosition, Label label)
         {
@@ -330,12 +479,12 @@ namespace VidLingo
                 // Simple approximation based on relative position and text alignment
                 double normalizedPosition;
 
-                if (label.HorizontalTextAlignment == TextAlignment.End)
+                if (label.HorizontalTextAlignment == Microsoft.Maui.TextAlignment.End)
                 {
                     // For RTL text, normalize position from right to left
                     normalizedPosition = 1.0 - (relativeX / labelWidth);
                 }
-                else if (label.HorizontalTextAlignment == TextAlignment.Center)
+                else if (label.HorizontalTextAlignment == Microsoft.Maui.TextAlignment.Center)
                 {
                     // For centered text, offset from center
                     normalizedPosition = (relativeX - (labelWidth / 2)) / labelWidth + 0.5;
@@ -356,7 +505,7 @@ namespace VidLingo
                 estimatedIndex = Math.Max(0, Math.Min(words.Length - 1, estimatedIndex));
 
                 // Translate the estimated word
-                var translation = Translator.TranslateText(words[estimatedIndex]); 
+                var translation = Translator.TranslateText(words[estimatedIndex]);
                 return $"{words[estimatedIndex]} ➔ {translation}";
             }
             catch (Exception ex)
@@ -374,6 +523,23 @@ namespace VidLingo
                 return "No text selected";
             }
         }
+        private async void SelectSaveFile_Clicked(object sender, EventArgs e)
+        {
+            try
+            {
+                _savePathFile =  await _folderPicker.PickFolder();
+
+                if (!string.IsNullOrEmpty(_savePathFile))
+                {
+                    await DisplayAlert("موفق", $"پوشه انتخاب شده: {_savePathFile}", "باشه");
+                    // ذخیره مسیر یا انجام عملیات دیگر
+                }
+            }
+            catch (Exception ex)
+            {
+                await DisplayAlert("خطا", $"خطا در انتخاب پوشه: {ex.Message}", "باشه");
+            }
+        }
         private async void SelectPrimarySubtitle_Clicked(object sender, EventArgs e)
         {
             await PickSubtitleFile(isPrimary: true);
@@ -383,7 +549,15 @@ namespace VidLingo
         {
             await PickSubtitleFile(isPrimary: false);
         }
+        private string GenerateFileName(string videoPath, string defaultName = "words")
+        {
+            if (string.IsNullOrEmpty(videoPath))
+                return $"{defaultName}_{DateTime.Now:yyyyMMdd_HHmmss}.txt";
 
+            var fileName = Path.GetFileNameWithoutExtension(videoPath);
+            var cleanFileName = Regex.Replace(fileName, @"[^\w\-]", "");
+            return $"{cleanFileName}_words.txt";
+        }
         private async Task PickSubtitleFile(bool isPrimary)
         {
             try
@@ -412,13 +586,13 @@ namespace VidLingo
 
                     if (isPrimary)
                     {
-                        primarySubtitles = subtitles; 
+                        primarySubtitles = subtitles;
                         //primarySubtitlePathLabel.Text = Path.GetFileName(result.FullPath);
                     }
                     else
                     {
-                        secondarySubtitles = subtitles; 
-                       // secondarySubtitlePathLabel.Text = Path.GetFileName(result.FullPath);
+                        secondarySubtitles = subtitles;
+                        // secondarySubtitlePathLabel.Text = Path.GetFileName(result.FullPath);
                     }
 
                     await DisplayAlert("موفق", "زیرنویس با موفقیت بارگذاری شد", "باشه");

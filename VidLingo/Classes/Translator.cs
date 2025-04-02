@@ -43,8 +43,11 @@ namespace VidLingo.Classes
                 var jsonResponse = reader.ReadToEnd(); 
 
                 var result = JsonConvert.DeserializeObject<TranslationResponse>(jsonResponse);
-                 
-                return result?.TranslatedText ?? "خطا در دریافت ترجمه";
+                if (result != null)
+                {
+                    return String.Join("-", result.TranslatedText, result.Alternatives);
+                }
+                return "خطا در دریافت ترجمه";
             }
             catch (WebException ex)
             {
