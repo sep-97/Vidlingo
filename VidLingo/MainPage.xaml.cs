@@ -25,59 +25,35 @@ namespace VidLingo
             }
         }
         private Dictionary<TimeSpan, string> primarySubtitles;
-        private Dictionary<TimeSpan, string> secondarySubtitles;
-        string videoPath = @"C:\Users\Caroline\Downloads\video.mkv";
-        private string primarySubtitlePath = @"C:\Users\Caroline\Downloads\Friends\first.srt";
-        private string secondarySubtitlePath = @"C:\Users\Caroline\Downloads\Friends\second.srt";
+        private Dictionary<TimeSpan, string> secondarySubtitles; 
 
         public MainPage()
         {
 
             InitializeComponent();
-            BindingContext = this;
-            mediaElement.Source = MediaSource.FromFile(videoPath);
-            mediaElement.PositionChanged += MediaElement_PositionChanged;
-            //LoadSubtitles();
+            BindingContext = this; 
+            mediaElement.PositionChanged += MediaElement_PositionChanged; 
         }
 
-        private void LoadSubtitles()
-        {
-            try
-            {
-                // مقداردهی اولیه دیکشنری‌ها حتی اگر فایل وجود نداشته باشد
-                primarySubtitles = new Dictionary<TimeSpan, string>();
-                secondarySubtitles = new Dictionary<TimeSpan, string>();
-
-                if (File.Exists(primarySubtitlePath))
-                    primarySubtitles = ParseSrtFile(primarySubtitlePath);
-
-                if (File.Exists(secondarySubtitlePath))
-                    secondarySubtitles = ParseSrtFile(secondarySubtitlePath);
-            }
-            catch (Exception ex)
-            {
-                DisplayAlert("خطا", $"خطا در بارگذاری زیرنویس: {ex.Message}", "باشه");
-            }
-        }
-        // افزودن این متدها به کلاس MainPage
         private void OnPlayPauseClicked(object sender, EventArgs e)
         {
             if (mediaElement.CurrentState == CommunityToolkit.Maui.Core.Primitives.MediaElementState.Playing)
             {
                 mediaElement.Pause();
-                playButton.Text = "▶";
+                //playButton.Text = "▶";
             }
             else
             {
                 mediaElement.Play();
-                playButton.Text = "⏸";
+                //playButton.Text = "⏸";
             }
         }
-
+ 
+         
         private void OnStopClicked(object sender, EventArgs e)
         {
             mediaElement.Stop();
-            playButton.Text = "▶";
+           // playButton.Text = "▶";
         }
         private Dictionary<TimeSpan, string> ParseSrtFile(string filePath)
         {
@@ -436,15 +412,13 @@ namespace VidLingo
 
                     if (isPrimary)
                     {
-                        primarySubtitles = subtitles;
-                        primarySubtitlePath = result.FullPath;
-                        primarySubtitlePathLabel.Text = Path.GetFileName(result.FullPath);
+                        primarySubtitles = subtitles; 
+                        //primarySubtitlePathLabel.Text = Path.GetFileName(result.FullPath);
                     }
                     else
                     {
-                        secondarySubtitles = subtitles;
-                        secondarySubtitlePath = result.FullPath;
-                        secondarySubtitlePathLabel.Text = Path.GetFileName(result.FullPath);
+                        secondarySubtitles = subtitles; 
+                       // secondarySubtitlePathLabel.Text = Path.GetFileName(result.FullPath);
                     }
 
                     await DisplayAlert("موفق", "زیرنویس با موفقیت بارگذاری شد", "باشه");
