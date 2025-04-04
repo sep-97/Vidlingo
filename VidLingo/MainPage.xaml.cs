@@ -46,7 +46,8 @@ namespace VidLingo
 
             InitializeComponent();
             BindingContext = this;
-            mediaElement.PositionChanged += MediaElement_PositionChanged; 
+            mediaElement.PositionChanged += MediaElement_PositionChanged;
+            //SetupMediaElementEvents();
             _folderPicker = new WindowsFolderPicker(); // یا از یک سرویس استاتیک
 
         }
@@ -411,12 +412,13 @@ namespace VidLingo
         // متد برای به روزرسانی خودکار موقعیت
         private void SetupMediaElementEvents()
         {
+            // حذف ثبت قبلی برای جلوگیری از تکرار
+            mediaElement.PositionChanged -= MediaElement_PositionChanged;
             mediaElement.PositionChanged += (sender, e) =>
             {
                 Device.BeginInvokeOnMainThread(() =>
                 {
                     currentTimeLabel.Text = mediaElement.Position.ToString(@"mm\:ss");
-
                     if (mediaElement.Duration > TimeSpan.Zero)
                     {
                         progressSlider.Value = mediaElement.Position.TotalSeconds / mediaElement.Duration.TotalSeconds;
