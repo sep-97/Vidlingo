@@ -41,13 +41,13 @@ namespace VidLingo
         private Dictionary<TimeSpan, string> primarySubtitles;
         private Dictionary<TimeSpan, string> secondarySubtitles;
 
-        public MainPage(IFolderPicker folderPicker)
+        public MainPage()
         {
 
             InitializeComponent();
             BindingContext = this;
             mediaElement.PositionChanged += MediaElement_PositionChanged; 
-            _folderPicker = folderPicker;
+            _folderPicker = new WindowsFolderPicker(); // یا از یک سرویس استاتیک
 
         }
         private void ToggleFullScreen_Clicked(object sender, EventArgs e)
@@ -287,7 +287,7 @@ namespace VidLingo
 
                 // Define the file path - adjust as needed for your application
                 string fileName = defaultFileName??"clicked_words.txt";
-                string filePath = string.IsNullOrEmpty(_savePathFile) ?  FileHelper.GetFilePath(fileName) : defaultFileName ;
+                string filePath = string.IsNullOrEmpty(_savePathFile) ?  FileHelper.GetFilePath(fileName) : Path.Combine(_savePathFile , fileName);
 
 
                 // Append to file (create if it doesn't exist)

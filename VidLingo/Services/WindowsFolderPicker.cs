@@ -5,6 +5,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Windowing;
 using MAUIApp = Microsoft.Maui.Controls.Application;
 using WinUIApp = Microsoft.UI.Xaml.Application;
+#endif
 
 namespace VidLingo.Services
 {
@@ -12,6 +13,7 @@ namespace VidLingo.Services
     {
         public async Task<string> PickFolder()
         {
+#if WINDOWS
             try
             {
                 // ایجاد شیء FolderPicker
@@ -39,7 +41,9 @@ namespace VidLingo.Services
                 Console.WriteLine($"خطا در انتخاب پوشه: {ex.Message}");
                 return string.Empty;
             }
+
+#endif
+            throw new NotSupportedException();
         }
     }
 }
-#endif

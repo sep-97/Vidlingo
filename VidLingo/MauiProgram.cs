@@ -14,13 +14,13 @@ namespace VidLingo
                 .UseMauiCommunityToolkitMediaElement(); // Add this line to initialize MediaElement
             builder.Services.AddSingleton<IFolderPicker>(_ =>
             {
-                #if ANDROID
+#if ANDROID
                                 throw new PlatformNotSupportedException();
-                #elif WINDOWS
+#elif WINDOWS
                                 return new WindowsFolderPicker();
-                #else
-                                throw new PlatformNotSupportedException();
-                #endif
+#else
+                throw new PlatformNotSupportedException();
+#endif
             });
             return builder.Build();
         }

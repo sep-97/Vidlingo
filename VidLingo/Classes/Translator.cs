@@ -45,7 +45,7 @@ namespace VidLingo.Classes
                 var result = JsonConvert.DeserializeObject<TranslationResponse>(jsonResponse);
                 if (result != null)
                 {
-                    return String.Join("-", result.TranslatedText, result.Alternatives);
+                    return String.Join("-", new[] { result.TranslatedText }.Concat(result.Alternatives));
                 }
                 return "خطا در دریافت ترجمه";
             }
