@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Maui;
-using VidLingo.Services;
+using LibVLCSharp.Shared;
+using VidLingo.Services; 
 
 namespace VidLingo
 {
@@ -14,14 +15,17 @@ namespace VidLingo
                 .UseMauiCommunityToolkitMediaElement(); // Add this line to initialize MediaElement
             builder.Services.AddSingleton<IFolderPicker>(_ =>
             {
-#if ANDROID
+                #if ANDROID
+                                                throw new PlatformNotSupportedException();
+                #elif WINDOWS
+                                                return new WindowsFolderPicker();
+                #else
                                 throw new PlatformNotSupportedException();
-#elif WINDOWS
-                                return new WindowsFolderPicker();
-#else
-                throw new PlatformNotSupportedException();
-#endif
+                #endif
             });
+            builder.Services.AddSingleton<LibVLC>();
+            builder.Services.AddSingleton<LibVLCSharp.Shared.MediaPlayer>(services =>
+                new LibVLCSharp.Shared.MediaPlayer(services.GetRequiredService<LibVLC>()));
             return builder.Build();
         }
     }
