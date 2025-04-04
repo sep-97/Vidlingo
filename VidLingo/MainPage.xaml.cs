@@ -48,7 +48,7 @@ namespace VidLingo
             BindingContext = this;
             mediaElement.PositionChanged += MediaElement_PositionChanged;
             //SetupMediaElementEvents();
-            _folderPicker = new WindowsFolderPicker(); // یا از یک سرویس استاتیک
+            _folderPicker = new WindowsFolderPicker();
 
         }
         private void ToggleFullScreen_Clicked(object sender, EventArgs e)
