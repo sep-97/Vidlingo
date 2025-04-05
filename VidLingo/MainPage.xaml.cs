@@ -19,7 +19,6 @@ using Microsoft.UI.Input;
 using WinRT.Interop;  
 #endif 
 
-
 namespace VidLingo
 {
     public partial class MainPage : ContentPage
