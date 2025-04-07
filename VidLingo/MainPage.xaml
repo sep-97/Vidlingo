@@ -36,7 +36,10 @@
                                  ShouldShowPlaybackControls="False"
                                  ShouldAutoPlay="False"
                                  ZIndex="0"/>-->
-            <controls:MediaViewer x:Name="mediaElement" WidthRequest="300" HeightRequest="300"  />
+            <controls:MediaViewer x:Name="mediaElement" 
+                      WidthRequest="300" 
+                      HeightRequest="300"
+                      VideoUrl="{Binding VideoUrl}" />
             <!-- زیرنویس‌ها روی ویدیو اما بالاتر از کنترل‌های پخش -->
             <VerticalStackLayout VerticalOptions="End"
                                  HorizontalOptions="Fill"
@@ -45,19 +48,30 @@
                                  ZIndex="1"
                                  InputTransparent="False">
                 <Label x:Name="primarySubtitleLabel"
-                       Text=""
-                       FontSize="18"
-                       TextColor="White"
-                       BackgroundColor="#80000000"
-                       HorizontalOptions="Fill"
-                       Padding="10"
-                       HorizontalTextAlignment="Center">
+       Text="{Binding Source={x:Reference mediaElement}, Path=PrimarySubtitleText}"
+       FontSize="18"
+       TextColor="White"
+       BackgroundColor="#80000000"
+       HorizontalOptions="Fill"
+       Padding="10"
+       HorizontalTextAlignment="Center">
                     <Label.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnSubtitleTapped" />
                     </Label.GestureRecognizers>
                 </Label>
-
                 <Label x:Name="secondarySubtitleLabel"
+       Text="{Binding Source={x:Reference mediaElement}, Path=secondarySubtitleLabel}"
+       FontSize="18"
+       TextColor="Yellow"
+       BackgroundColor="#80000000"
+       HorizontalOptions="Fill"
+       Padding="10"
+       HorizontalTextAlignment="Center">
+                    <Label.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnSubtitleTapped" />
+                    </Label.GestureRecognizers>
+                </Label>
+                <!--<Label x:Name="secondarySubtitleLabel"
                        Text=""
                        FontSize="16"
                        TextColor="Yellow"
@@ -68,7 +82,7 @@
                     <Label.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnSubtitleTapped" />
                     </Label.GestureRecognizers>
-                </Label>
+                </Label>-->
             </VerticalStackLayout>
         </Grid>
 

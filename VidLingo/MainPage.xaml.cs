@@ -117,7 +117,7 @@ namespace VidLingo
         }
         private void Play_Clicked(object sender, EventArgs e) => mediaElement.Play();
         private void Pause_Clicked(object sender, EventArgs e) => mediaElement.Pause();
-        private void Stop_Clicked(object sender, EventArgs e) => mediaElement.Pause();
+        private void Stop_Clicked(object sender, EventArgs e) => mediaElement.Stop();
 
         //private void SeekForward_Clicked(object sender, EventArgs e)
         //{
@@ -193,14 +193,17 @@ namespace VidLingo
 
             return subtitles;
         }
-        private void MediaElement_PositionChanged(object sender, EventArgs e)
+        private void MediaElement_PositionChanged(TimeSpan position)
         {
-            if (mediaElement == null || primarySubtitles == null || secondarySubtitles == null)
-                return;
-
-            var position = mediaElement.Position;
-            primarySubtitleLabel.Text = GetSubtitleText(primarySubtitles, position);
-            secondarySubtitleLabel.Text = GetSubtitleText(secondarySubtitles, position);
+            // Update any UI elements based on position
+            Device.BeginInvokeOnMainThread(() =>
+            {
+                currentTimeLabel.Text = position.ToString(@"mm\:ss");
+                if (mediaElement.Duration > TimeSpan.Zero)
+                {
+                    progressSlider.Value = position.TotalSeconds / mediaElement.Duration.TotalSeconds;
+                }
+            });
         }
 
         private string GetSubtitleText(Dictionary<TimeSpan, string> subtitles, TimeSpan position)
@@ -543,7 +546,36 @@ namespace VidLingo
         }
         private async void SelectPrimarySubtitle_Clicked(object sender, EventArgs e)
         {
-            await PickSubtitleFile(isPrimary: true);
+            try
+            {
+                var result = await FilePicker.Default.PickAsync(new PickOptions
+                {
+                    PickerTitle = "انتخاب فایل زیرنویس",
+                    FileTypes = new FilePickerFileType(
+                        new Dictionary<DevicePlatform, IEnumerable<string>>
+                        {
+                        { DevicePlatform.WinUI, new[] { ".srt" } },
+                        { DevicePlatform.Android, new[] { "text/plain" } },
+                        { DevicePlatform.iOS, new[] { "public.plain-text" } }
+                        })
+                });
+
+                if (result != null)
+                {
+                    if (Path.GetExtension(result.FileName).ToLower() != ".srt")
+                    {
+                        await DisplayAlert("خطا", "فایل باید از نوع SRT باشد", "باشه");
+                        return;
+                    }
+
+                    mediaElement.LoadSubtitles(result.FullPath, true);
+                    await DisplayAlert("موفق", "زیرنویس با موفقیت بارگذاری شد", "باشه");
+                }
+            }
+            catch (Exception ex)
+            {
+                await DisplayAlert("خطا", $"خطا در انتخاب فایل: {ex.Message}", "باشه");
+            }
         }
 
         private async void SelectSecondarySubtitle_Clicked(object sender, EventArgs e)
