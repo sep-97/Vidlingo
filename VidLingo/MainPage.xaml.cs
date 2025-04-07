@@ -11,6 +11,7 @@ using VidLingo.Classes;
 using Microsoft.Maui.Layouts;
 using VidLingo.Extensions;
 using VidLingo.Services;
+using VidLingo.Controls;
 #if WINDOWS
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
@@ -130,7 +131,7 @@ namespace VidLingo
 
         private void OnPlayPauseClicked(object sender, EventArgs e)
         {
-            if (mediaElement.CurrentState == CommunityToolkit.Maui.Core.Primitives.MediaElementState.Playing)
+            if (mediaElement.CurrentState == MediaElementState.Playing)
             {
                 mediaElement.Pause();
                 //playButton.Text = "▶";
@@ -416,29 +417,9 @@ namespace VidLingo
         {
             // حذف ثبت قبلی برای جلوگیری از تکرار
             mediaElement.PositionChanged -= MediaElement_PositionChanged;
-            mediaElement.PositionChanged += (sender, e) =>
-            {
-                Device.BeginInvokeOnMainThread(() =>
-                {
-                    currentTimeLabel.Text = mediaElement.Position.ToString(@"mm\:ss");
-                    if (mediaElement.Duration > TimeSpan.Zero)
-                    {
-                        progressSlider.Value = mediaElement.Position.TotalSeconds / mediaElement.Duration.TotalSeconds;
-                    }
-                });
-            };
+    
 
-            mediaElement.MediaOpened += (sender, e) =>
-            {
-                Device.BeginInvokeOnMainThread(() =>
-                {
-                    if (mediaElement.Duration > TimeSpan.Zero)
-                    {
-                        durationLabel.Text = mediaElement.Duration.ToString(@"mm\:ss");
-                        progressSlider.Maximum = mediaElement.Duration.TotalSeconds;
-                    }
-                });
-            };
+
         }
 
         // متد تغییر موقعیت با Slider
