@@ -117,7 +117,7 @@ namespace VidLingo
         }
         private void Play_Clicked(object sender, EventArgs e) => mediaElement.Play();
         private void Pause_Clicked(object sender, EventArgs e) => mediaElement.Pause();
-        private void Stop_Clicked(object sender, EventArgs e) => mediaElement.Stop();
+        private void Stop_Clicked(object sender, EventArgs e) => mediaElement.Pause();
 
         //private void SeekForward_Clicked(object sender, EventArgs e)
         //{

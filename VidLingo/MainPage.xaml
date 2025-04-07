@@ -30,13 +30,13 @@
         <!-- بخش میانی: پخش کننده ویدیو -->
         <Grid Grid.Row="1">
             <!-- پخش کننده ویدیو -->
-            <toolkit:MediaElement x:Name="mediaElement"
+            <!--<toolkit:MediaElement x:Name="mediaElement"
                                  HorizontalOptions="Fill"
                                  VerticalOptions="Fill"
                                  ShouldShowPlaybackControls="False"
                                  ShouldAutoPlay="False"
-                                 ZIndex="0"/>
-
+                                 ZIndex="0"/>-->
+            <controls:MediaViewer x:Name="mediaElement" WidthRequest="300" HeightRequest="300"  />
             <!-- زیرنویس‌ها روی ویدیو اما بالاتر از کنترل‌های پخش -->
             <VerticalStackLayout VerticalOptions="End"
                                  HorizontalOptions="Fill"
