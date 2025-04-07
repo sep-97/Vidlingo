@@ -60,9 +60,9 @@
                     </Label.GestureRecognizers>
                 </Label>
                 <Label x:Name="secondarySubtitleLabel"
-       Text="{Binding Source={x:Reference mediaElement}, Path=secondarySubtitleLabel}"
+       Text="{Binding Source={x:Reference mediaElement}, Path=SecondarySubtitleText}"
        FontSize="18"
-       TextColor="Yellow"
+       TextColor="White"
        BackgroundColor="#80000000"
        HorizontalOptions="Fill"
        Padding="10"

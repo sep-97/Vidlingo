@@ -12,6 +12,7 @@ using Microsoft.Maui.Layouts;
 using VidLingo.Extensions;
 using VidLingo.Services;
 using VidLingo.Controls;
+using System.Diagnostics;
 #if WINDOWS
 using Microsoft.UI;
 using Microsoft.UI.Windowing;
@@ -44,13 +45,13 @@ namespace VidLingo
         public MainPage()
         {
 
-            InitializeComponent();
+            InitializeComponent(); 
             BindingContext = this;
             mediaElement.PositionChanged += MediaElement_PositionChanged;
             //SetupMediaElementEvents();
             _folderPicker = new WindowsFolderPicker();
 
-        }
+        } 
         private void ToggleFullScreen_Clicked(object sender, EventArgs e)
         {
             _isFullScreen = !_isFullScreen;

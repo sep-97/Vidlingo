@@ -1,10 +1,12 @@
-﻿namespace VidLingo
+﻿using System.Diagnostics;
+
+namespace VidLingo
 {
     public partial class AppShell : Shell
     {
         public AppShell()
         {
             InitializeComponent();
-        }
+        } 
     }
 }
