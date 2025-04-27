@@ -61,7 +61,8 @@
 	<ItemGroup>
 		<PackageReference Include="CommunityToolkit.Maui" Version="8.0.1" /> 
 		<PackageReference Include="CommunityToolkit.Maui.MediaElement" Version="4.0.1" /> 
-		<PackageReference Include="LibVLCSharp" Version="3.8.2" />
+		<PackageReference Include="LibVLCSharp" Version="3.9.3" /> 
+		<PackageReference Include="LibVLCSharp.MAUI" Version="3.9.3" />
 		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" /> 
 		<PackageReference Include="Microsoft.Maui.Controls.Compatibility" Version="$(MauiVersion)" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="8.0.0" />

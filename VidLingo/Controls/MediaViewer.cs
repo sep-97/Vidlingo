@@ -20,7 +20,7 @@
             get => (string)GetValue(VideoUrlProperty);
             set => SetValue(VideoUrlProperty, value);
         }
-
+        public TimeSpan? SeekPosition { get; set; }
         // Position property
         public static readonly BindableProperty PositionProperty = BindableProperty.Create(
             nameof(Position),
