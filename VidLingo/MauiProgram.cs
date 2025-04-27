@@ -16,6 +16,11 @@ namespace VidLingo
             var builder = MauiApp.CreateBuilder();
             builder
                 .UseMauiApp<App>()
+                 .ConfigureMauiHandlers(handlers =>
+                 {
+                     // Make sure you register it properly:
+                     handlers.AddHandler<Controls.MediaViewer, Handlers.MediaViewerHandler>();
+                 })
                 .UseMauiCommunityToolkit()
                 .UseMauiCommunityToolkitMediaElement(); // Add this line to initialize MediaElement
 

@@ -69,8 +69,6 @@
 		<PackageReference Include="Microsoft.Maui.Graphics.Skia" Version="8.0.100" />
 		<PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
 		<PackageReference Include="SkiaSharp" Version="3.116.1" />
-		<PackageReference Include="VideoLAN.LibVLC.Android" Version="3.5.3" />
-		<PackageReference Include="VideoLAN.LibVLC.iOS" Version="3.3.18" />
 		<PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.21" /> 
 	</ItemGroup>
 

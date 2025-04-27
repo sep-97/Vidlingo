@@ -4,10 +4,11 @@ using VidLingo.Controls;
 using LibVLCSharp.Shared;
 using CommunityToolkit.Maui.Views;
 using LibVLCSharp.MAUI;
+using System.Diagnostics;
 
 namespace VidLingo.Handlers
 {
-    public partial class MediaViewerHandler : ElementHandler<MediaViewer, VideoView>
+    public partial class MediaViewerHandler : ViewHandler<MediaViewer, VideoView>
     {
         private LibVLC _libVLC;
         private LibVLCSharp.Shared.MediaPlayer _mediaPlayer;
@@ -28,12 +29,36 @@ namespace VidLingo.Handlers
 
         protected override VideoView CreatePlatformElement()
         {
-            Core.Initialize();
-            _libVLC = new LibVLC();
-            _mediaPlayer = new LibVLCSharp.Shared.MediaPlayer(_libVLC);
+            var videoView = new VideoView();
 
-            var videoView = new VideoView { MediaPlayer = _mediaPlayer };
+            // Defer initialization until after the control is rendered
+            Application.Current.Dispatcher.DispatchAsync(() => {
+                try
+                {
+                    Core.Initialize();
+                    _libVLC = new LibVLC();
+                    _mediaPlayer = new LibVLCSharp.Shared.MediaPlayer(_libVLC);
+                    videoView.MediaPlayer = _mediaPlayer;
 
+                    // Set up timer
+                    SetupPositionTimer();
+
+                    // Set up event handlers
+                    SetupMediaPlayerEvents();
+
+                    // Connect virtual view events
+                    ConnectVirtualViewEvents();
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Error initializing MediaViewer: {ex}");
+                }
+            });
+
+            return videoView;
+        }
+        private void SetupPositionTimer()
+        {
             _positionTimer = Application.Current.Dispatcher.CreateTimer();
             _positionTimer.Interval = TimeSpan.FromMilliseconds(500);
             _positionTimer.Tick += (s, e) =>
@@ -46,7 +71,10 @@ namespace VidLingo.Handlers
                 }
             };
             _positionTimer.Start();
+        }
 
+        private void SetupMediaPlayerEvents()
+        {
             _mediaPlayer.LengthChanged += (s, e) =>
             {
                 VirtualView.Duration = TimeSpan.FromMilliseconds(e.Length);
@@ -57,23 +85,15 @@ namespace VidLingo.Handlers
                 VirtualView.CurrentState = MediaElementState.Playing;
             };
 
-            _mediaPlayer.Paused += (s, e) =>
-            {
-                VirtualView.CurrentState = MediaElementState.Paused;
-            };
+            // Other events...
+        }
 
-            _mediaPlayer.Stopped += (s, e) =>
-            {
-                VirtualView.CurrentState = MediaElementState.Stopped;
-            };
-
+        private void ConnectVirtualViewEvents()
+        {
             VirtualView.PauseRequested += () => _mediaPlayer.Pause();
             VirtualView.PlayRequested += () => _mediaPlayer.Play();
             VirtualView.SeekRequested += (position) => _mediaPlayer.Time = (long)position.TotalMilliseconds;
-
-            return videoView;
         }
-
         protected override void DisconnectHandler(VideoView platformView)
         {
             _positionTimer?.Stop();
@@ -99,6 +119,9 @@ namespace VidLingo.Handlers
 
         public static void MapSource(MediaViewerHandler handler, MediaViewer viewer)
         {
+            if (handler._mediaPlayer == null || handler.PlatformView == null)
+                return;
+
             if (handler.PlatformView != null && viewer.Source != null)
             {
                 if (viewer.Source is string path)

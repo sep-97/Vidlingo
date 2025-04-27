@@ -29,7 +29,7 @@ namespace VidLingo
         private bool _isPlaying = false;
         private string _savePathFile = string.Empty;
         private string _videoUrl;
-        private readonly IFolderPicker _folderPicker;
+        private  IFolderPicker _folderPicker;
         public string VideoUrl
         {
             get => _videoUrl;
@@ -49,7 +49,12 @@ namespace VidLingo
             BindingContext = this;
             mediaElement.PositionChanged += MediaElement_PositionChanged;
             //SetupMediaElementEvents();
-            _folderPicker = new WindowsFolderPicker();
+            // Defer MediaElement setup
+            Dispatcher.Dispatch(() => {
+                _folderPicker = new WindowsFolderPicker();
+                // Only set up events after UI is ready
+                SetupMediaElementEvents();
+            });
 
         } 
         private void ToggleFullScreen_Clicked(object sender, EventArgs e)
