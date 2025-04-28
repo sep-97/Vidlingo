@@ -1,24 +1,23 @@
-﻿using Microsoft.Maui.Handlers;
-using Microsoft.Maui.Dispatching;
+﻿#if WINDOWS
+using Microsoft.Maui.Handlers;
 using VidLingo.Controls;
 using LibVLCSharp.Shared;
-using CommunityToolkit.Maui.Views;
-using LibVLCSharp.MAUI;
 using System.Diagnostics;
+using Microsoft.Maui.Platform;
+using Microsoft.UI.Xaml;
+using MauiApplication = Microsoft.Maui.Controls.Application;
+using WindowsGrid = Microsoft.UI.Xaml.Controls.Grid;
 
 namespace VidLingo.Handlers
 {
-    public partial class MediaViewerHandler : ViewHandler<MediaViewer, VideoView>
+    public partial class MediaViewerHandler : ViewHandler<MediaViewer, Microsoft.UI.Xaml.FrameworkElement>
     {
-        private LibVLC _libVLC;
-        private LibVLCSharp.Shared.MediaPlayer _mediaPlayer;
-        private IDispatcherTimer _positionTimer;
+        protected LibVLC _libVLC;
+        protected LibVLCSharp.Shared.MediaPlayer _mediaPlayer;
+        protected IDispatcherTimer _positionTimer;
+        private Microsoft.UI.Xaml.FrameworkElement _platformView;
 
-        public MediaViewerHandler() : base(PropertyMapper)
-        {
-        }
-
-        public static IPropertyMapper<MediaViewer, MediaViewerHandler> PropertyMapper = new PropertyMapper<MediaViewer, MediaViewerHandler>(ElementHandler.ElementMapper)
+        public static IPropertyMapper<MediaViewer, MediaViewerHandler> PropertyMapper = new PropertyMapper<MediaViewer, MediaViewerHandler>(ViewHandler.ViewMapper)
         {
             [nameof(MediaViewer.VideoUrl)] = MapVideoUrl,
             [nameof(MediaViewer.Source)] = MapSource,
@@ -27,43 +26,54 @@ namespace VidLingo.Handlers
             [nameof(MediaViewer.SeekTo)] = MapSeekTo,
         };
 
-        protected override VideoView CreatePlatformElement()
+        public static CommandMapper<MediaViewer, MediaViewerHandler> CommandMapper = new(ViewCommandMapper)
         {
-            var videoView = new VideoView();
+            // You can add command mappings here if needed
+        };
 
-            // Defer initialization until after the control is rendered
-            Application.Current.Dispatcher.DispatchAsync(() => {
-                try
-                {
-                    Core.Initialize();
-                    _libVLC = new LibVLC();
-                    _mediaPlayer = new LibVLCSharp.Shared.MediaPlayer(_libVLC);
-                    videoView.MediaPlayer = _mediaPlayer;
-
-                    // Set up timer
-                    SetupPositionTimer();
-
-                    // Set up event handlers
-                    SetupMediaPlayerEvents();
-
-                    // Connect virtual view events
-                    ConnectVirtualViewEvents();
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"Error initializing MediaViewer: {ex}");
-                }
-            });
-
-            return videoView;
+        public MediaViewerHandler() : base(PropertyMapper, CommandMapper)
+        {
         }
-        private void SetupPositionTimer()
+
+       protected override Microsoft.UI.Xaml.FrameworkElement CreatePlatformView()
+{
+    try
+    {
+        Core.Initialize();
+        _libVLC = new LibVLC();
+        _mediaPlayer = new LibVLCSharp.Shared.MediaPlayer(_libVLC);
+
+        // ساخت VideoView مخصوص MAUI
+        var videoView = new LibVLCSharp.MAUI.VideoView();
+        videoView.MediaPlayer = _mediaPlayer;
+
+        // تبدیل کنترل MAUI به کنترل WinUI
+        _platformView = videoView.ToPlatform(MauiContext);
+
+        Microsoft.Maui.ApplicationModel.MainThread.BeginInvokeOnMainThread(() =>
         {
-            _positionTimer = Application.Current.Dispatcher.CreateTimer();
+            SetupPositionTimer();
+            SetupMediaPlayerEvents();
+            ConnectVirtualViewEvents();
+        });
+
+        return _platformView;
+    }
+    catch (Exception ex)
+    {
+        Debug.WriteLine($"Error initializing MediaViewer: {ex}");
+        return new Microsoft.UI.Xaml.Controls.Grid();
+    }
+}
+
+
+        protected void SetupPositionTimer()
+        {
+            _positionTimer = MauiApplication.Current.Dispatcher.CreateTimer();
             _positionTimer.Interval = TimeSpan.FromMilliseconds(500);
             _positionTimer.Tick += (s, e) =>
             {
-                if (_mediaPlayer.IsPlaying)
+                if (_mediaPlayer?.IsPlaying == true)
                 {
                     var position = TimeSpan.FromMilliseconds(_mediaPlayer.Time);
                     VirtualView.UpdatePosition(position);
@@ -73,8 +83,10 @@ namespace VidLingo.Handlers
             _positionTimer.Start();
         }
 
-        private void SetupMediaPlayerEvents()
+        protected void SetupMediaPlayerEvents()
         {
+            if (_mediaPlayer == null) return;
+
             _mediaPlayer.LengthChanged += (s, e) =>
             {
                 VirtualView.Duration = TimeSpan.FromMilliseconds(e.Length);
@@ -85,16 +97,23 @@ namespace VidLingo.Handlers
                 VirtualView.CurrentState = MediaElementState.Playing;
             };
 
-            // Other events...
+            // سایر eventها را اینجا میتونی اضافه کنی
         }
 
-        private void ConnectVirtualViewEvents()
+        protected void ConnectVirtualViewEvents()
         {
-            VirtualView.PauseRequested += () => _mediaPlayer.Pause();
-            VirtualView.PlayRequested += () => _mediaPlayer.Play();
-            VirtualView.SeekRequested += (position) => _mediaPlayer.Time = (long)position.TotalMilliseconds;
+            if (_mediaPlayer == null) return;
+
+            VirtualView.PauseRequested += () => _mediaPlayer?.Pause();
+            VirtualView.PlayRequested += () => _mediaPlayer?.Play();
+            VirtualView.SeekRequested += (position) =>
+            {
+                if (_mediaPlayer != null)
+                    _mediaPlayer.Time = (long)position.TotalMilliseconds;
+            };
         }
-        protected override void DisconnectHandler(VideoView platformView)
+
+        protected override void DisconnectHandler(Microsoft.UI.Xaml.FrameworkElement platformView)
         {
             _positionTimer?.Stop();
             _positionTimer = null;
@@ -111,7 +130,7 @@ namespace VidLingo.Handlers
 
         public static void MapVideoUrl(MediaViewerHandler handler, MediaViewer viewer)
         {
-            if (handler.PlatformView != null && !string.IsNullOrEmpty(viewer.VideoUrl))
+            if (handler._mediaPlayer != null && handler.PlatformView != null && !string.IsNullOrEmpty(viewer.VideoUrl))
             {
                 handler._mediaPlayer.Media = new Media(handler._libVLC, new Uri(viewer.VideoUrl));
             }
@@ -122,7 +141,7 @@ namespace VidLingo.Handlers
             if (handler._mediaPlayer == null || handler.PlatformView == null)
                 return;
 
-            if (handler.PlatformView != null && viewer.Source != null)
+            if (viewer.Source != null)
             {
                 if (viewer.Source is string path)
                 {
@@ -159,10 +178,16 @@ namespace VidLingo.Handlers
 
         public static void MapSeekTo(MediaViewerHandler handler, MediaViewer viewer)
         {
-            if (viewer.SeekPosition.HasValue)
+            if (viewer.SeekPosition.HasValue && handler._mediaPlayer != null)
             {
                 handler._mediaPlayer.Time = (long)viewer.SeekPosition.Value.TotalMilliseconds;
             }
         }
     }
+
+    public class FileMediaSource
+    {
+        public string Path { get; set; }
+    }
 }
+#endif
