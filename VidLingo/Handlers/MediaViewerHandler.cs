@@ -35,36 +35,36 @@ namespace VidLingo.Handlers
         {
         }
 
-       protected override Microsoft.UI.Xaml.FrameworkElement CreatePlatformView()
-{
-    try
-    {
-        Core.Initialize();
-        _libVLC = new LibVLC();
-        _mediaPlayer = new LibVLCSharp.Shared.MediaPlayer(_libVLC);
-
-        // ساخت VideoView مخصوص MAUI
-        var videoView = new LibVLCSharp.MAUI.VideoView();
-        videoView.MediaPlayer = _mediaPlayer;
-
-        // تبدیل کنترل MAUI به کنترل WinUI
-        _platformView = videoView.ToPlatform(MauiContext);
-
-        Microsoft.Maui.ApplicationModel.MainThread.BeginInvokeOnMainThread(() =>
+        protected override FrameworkElement CreatePlatformView()
         {
-            SetupPositionTimer();
-            SetupMediaPlayerEvents();
-            ConnectVirtualViewEvents();
-        });
+            try
+            {
+                Core.Initialize();
 
-        return _platformView;
-    }
-    catch (Exception ex)
-    {
-        Debug.WriteLine($"Error initializing MediaViewer: {ex}");
-        return new Microsoft.UI.Xaml.Controls.Grid();
-    }
-}
+                _libVLC = new LibVLC();
+                _mediaPlayer = new MediaPlayer(_libVLC);
+
+                // گرفتن هندل پنجره ویندوز
+                var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.Current.Windows[0].Handler.PlatformView);
+
+                // اتصال MediaPlayer به همان هندل
+                _mediaPlayer.Hwnd = hwnd;
+
+                // تایمر و eventها
+                SetupPositionTimer();
+                SetupMediaPlayerEvents();
+                ConnectVirtualViewEvents();
+
+                // نمایش چیزی لازم نیست چون مستقیماً روی پنجره رسم می‌شه
+                return new Microsoft.UI.Xaml.Controls.Grid(); // یا یک Grid خالی
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Error initializing MediaViewer: {ex}");
+                return new Microsoft.UI.Xaml.Controls.Grid();
+            }
+        }
+
 
 
         protected void SetupPositionTimer()
