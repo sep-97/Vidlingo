@@ -7,6 +7,11 @@ using Microsoft.Maui.Platform;
 using Microsoft.UI.Xaml;
 using MauiApplication = Microsoft.Maui.Controls.Application;
 using WindowsGrid = Microsoft.UI.Xaml.Controls.Grid;
+using Windows.Graphics.DirectX.Direct3D11;
+using Microsoft.UI.Xaml.Controls;
+using UI = Microsoft.UI.Xaml;
+using Maui = Microsoft.Maui.Graphics;
+using System.ComponentModel;
 
 namespace VidLingo.Handlers
 {
@@ -15,15 +20,13 @@ namespace VidLingo.Handlers
         protected LibVLC _libVLC;
         protected LibVLCSharp.Shared.MediaPlayer _mediaPlayer;
         protected IDispatcherTimer _positionTimer;
-        private Microsoft.UI.Xaml.FrameworkElement _platformView;
+        private LibVLCSharp.Platforms.Windows.VideoView _videoView;
+        private WindowsGrid _containerGrid;
 
         public static IPropertyMapper<MediaViewer, MediaViewerHandler> PropertyMapper = new PropertyMapper<MediaViewer, MediaViewerHandler>(ViewHandler.ViewMapper)
         {
             [nameof(MediaViewer.VideoUrl)] = MapVideoUrl,
             [nameof(MediaViewer.Source)] = MapSource,
-            [nameof(MediaViewer.Play)] = MapPlay,
-            [nameof(MediaViewer.Pause)] = MapPause,
-            [nameof(MediaViewer.SeekTo)] = MapSeekTo,
         };
 
         public static CommandMapper<MediaViewer, MediaViewerHandler> CommandMapper = new(ViewCommandMapper)
@@ -44,28 +47,83 @@ namespace VidLingo.Handlers
                 _libVLC = new LibVLC();
                 _mediaPlayer = new MediaPlayer(_libVLC);
 
-                // گرفتن هندل پنجره ویندوز
-                var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(App.Current.Windows[0].Handler.PlatformView);
+                // Create a container grid that will host the video view
+                _containerGrid = new WindowsGrid
+                {
+                    HorizontalAlignment = UI.HorizontalAlignment.Stretch,
+                    VerticalAlignment = UI.VerticalAlignment.Stretch
+                };
 
-                // اتصال MediaPlayer به همان هندل
-                _mediaPlayer.Hwnd = hwnd;
+                // Create a VideoView control to display the video
+                _videoView = new LibVLCSharp.Platforms.Windows.VideoView
+                {
+                    HorizontalAlignment = UI.HorizontalAlignment.Stretch,
+                    VerticalAlignment = UI.VerticalAlignment.Stretch
+                };
 
-                // تایمر و eventها
+                // Add the video view to the container
+                _containerGrid.Children.Add(_videoView);
+
+                // Assign the media player to the video view
+                _videoView.MediaPlayer = _mediaPlayer;
+
+                // Setup timers and events
                 SetupPositionTimer();
                 SetupMediaPlayerEvents();
                 ConnectVirtualViewEvents();
 
-                // نمایش چیزی لازم نیست چون مستقیماً روی پنجره رسم می‌شه
-                return new Microsoft.UI.Xaml.Controls.Grid(); // یا یک Grid خالی
+                return _containerGrid;
             }
             catch (Exception ex)
             {
                 Debug.WriteLine($"Error initializing MediaViewer: {ex}");
-                return new Microsoft.UI.Xaml.Controls.Grid();
+                return new WindowsGrid();
             }
         }
 
+        public override Size GetDesiredSize(double widthConstraint, double heightConstraint)
+        {
+            var size = base.GetDesiredSize(widthConstraint, heightConstraint);
 
+            // If the VirtualView has specific size requests, honor them
+            if (VirtualView != null)
+            {
+                var width = VirtualView.WidthRequest >= 0 ? VirtualView.WidthRequest : size.Width;
+                var height = VirtualView.HeightRequest >= 0 ? VirtualView.HeightRequest : size.Height;
+                return new Size(width, height);
+            }
+
+            return size;
+        }
+
+        protected override void ConnectHandler(FrameworkElement platformView)
+        {
+            base.ConnectHandler(platformView);
+
+            // Apply layout constraints immediately when connected
+            UpdateVideoViewSize();
+        }
+
+        private void UpdateVideoViewSize()
+        {
+            if (_containerGrid == null || _videoView == null || VirtualView == null)
+                return;
+
+            // Apply any explicit dimensions from the VirtualView
+            if (VirtualView.WidthRequest >= 0)
+            {
+                _containerGrid.Width = VirtualView.WidthRequest;
+            }
+
+            if (VirtualView.HeightRequest >= 0)
+            {
+                _containerGrid.Height = VirtualView.HeightRequest;
+            }
+
+            // Make the video view fill the container
+            _videoView.Width = _containerGrid.Width;
+            _videoView.Height = _containerGrid.Height;
+        }
 
         protected void SetupPositionTimer()
         {
@@ -97,92 +155,159 @@ namespace VidLingo.Handlers
                 VirtualView.CurrentState = MediaElementState.Playing;
             };
 
-            // سایر eventها را اینجا میتونی اضافه کنی
+            _mediaPlayer.Paused += (s, e) =>
+            {
+                VirtualView.CurrentState = MediaElementState.Paused;
+            };
+
+            _mediaPlayer.Stopped += (s, e) =>
+            {
+                VirtualView.CurrentState = MediaElementState.Stopped;
+            };
+
+            _mediaPlayer.EndReached += (s, e) =>
+            {
+                VirtualView.CurrentState = MediaElementState.Stopped;
+                // Reset position to beginning
+                MauiApplication.Current.Dispatcher.Dispatch(() =>
+                {
+                    _mediaPlayer.Position = 0;
+                    VirtualView.UpdatePosition(TimeSpan.Zero);
+                });
+            };
+
+            _mediaPlayer.EncounteredError += (s, e) =>
+            {
+                VirtualView.CurrentState = MediaElementState.Failed;
+            };
         }
 
         protected void ConnectVirtualViewEvents()
         {
             if (_mediaPlayer == null) return;
 
-            VirtualView.PauseRequested += () => _mediaPlayer?.Pause();
-            VirtualView.PlayRequested += () => _mediaPlayer?.Play();
+            VirtualView.PauseRequested += () =>
+            {
+                if (_mediaPlayer.CanPause)
+                    _mediaPlayer.Pause();
+            };
+
+            VirtualView.PlayRequested += () =>
+            {
+                if (_mediaPlayer.Media != null)
+                    _mediaPlayer.Play();
+            };
+
             VirtualView.SeekRequested += (position) =>
             {
-                if (_mediaPlayer != null)
+                if (_mediaPlayer != null && _mediaPlayer.IsSeekable)
                     _mediaPlayer.Time = (long)position.TotalMilliseconds;
             };
         }
 
         protected override void DisconnectHandler(Microsoft.UI.Xaml.FrameworkElement platformView)
         {
-            _positionTimer?.Stop();
-            _positionTimer = null;
+            if (_positionTimer != null)
+            {
+                _positionTimer.Stop();
+                _positionTimer = null;
+            }
 
-            _mediaPlayer?.Stop();
-            _mediaPlayer?.Dispose();
-            _mediaPlayer = null;
+            if (_mediaPlayer != null)
+            {
+                _mediaPlayer.Stop();
+                _mediaPlayer.Dispose();
+                _mediaPlayer = null;
+            }
 
-            _libVLC?.Dispose();
-            _libVLC = null;
+            if (_libVLC != null)
+            {
+                _libVLC.Dispose();
+                _libVLC = null;
+            }
+
+            if (_videoView != null)
+            {
+                _videoView.MediaPlayer = null;
+                _videoView = null;
+            }
 
             base.DisconnectHandler(platformView);
         }
 
         public static void MapVideoUrl(MediaViewerHandler handler, MediaViewer viewer)
         {
-            if (handler._mediaPlayer != null && handler.PlatformView != null && !string.IsNullOrEmpty(viewer.VideoUrl))
+            if (handler._mediaPlayer != null && !string.IsNullOrEmpty(viewer.VideoUrl))
             {
-                handler._mediaPlayer.Media = new Media(handler._libVLC, new Uri(viewer.VideoUrl));
+                try
+                {
+                    // Stop any current playback
+                    if (handler._mediaPlayer.IsPlaying)
+                        handler._mediaPlayer.Stop();
+
+                    var uri = new Uri(viewer.VideoUrl);
+                    handler._mediaPlayer.Media = new Media(handler._libVLC, uri);
+
+                    // Auto-play if needed
+                    handler._mediaPlayer.Play();
+
+                    // Force update the size when a new video is loaded
+                    handler.UpdateVideoViewSize();
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Error loading video URL: {ex.Message}");
+                }
             }
         }
 
         public static void MapSource(MediaViewerHandler handler, MediaViewer viewer)
         {
-            if (handler._mediaPlayer == null || handler.PlatformView == null)
+            if (handler._mediaPlayer == null)
                 return;
 
-            if (viewer.Source != null)
+            try
             {
-                if (viewer.Source is string path)
+                if (viewer.Source != null)
                 {
-                    if (Uri.TryCreate(path, UriKind.Absolute, out var uri) &&
-                        (uri.Scheme == "http" || uri.Scheme == "https"))
+                    // Stop any current playback
+                    if (handler._mediaPlayer.IsPlaying)
+                        handler._mediaPlayer.Stop();
+
+                    if (viewer.Source is string path)
+                    {
+                        if (Uri.TryCreate(path, UriKind.Absolute, out var uri) &&
+                            (uri.Scheme == "http" || uri.Scheme == "https"))
+                        {
+                            handler._mediaPlayer.Media = new Media(handler._libVLC, uri);
+                        }
+                        else
+                        {
+                            handler._mediaPlayer.Media = new Media(handler._libVLC, path);
+                        }
+                    }
+                    else if (viewer.Source is Uri uri)
                     {
                         handler._mediaPlayer.Media = new Media(handler._libVLC, uri);
                     }
-                    else
+                    else if (viewer.Source is FileMediaSource fileSource && !string.IsNullOrEmpty(fileSource.Path))
                     {
-                        handler._mediaPlayer.Media = new Media(handler._libVLC, path);
+                        handler._mediaPlayer.Media = new Media(handler._libVLC, fileSource.Path);
                     }
-                }
-                else if (viewer.Source is Uri uri)
-                {
-                    handler._mediaPlayer.Media = new Media(handler._libVLC, uri);
-                }
-                else if (viewer.Source is FileMediaSource fileSource && !string.IsNullOrEmpty(fileSource.Path))
-                {
-                    handler._mediaPlayer.Media = new Media(handler._libVLC, fileSource.Path);
+
+                    // Auto-play
+                    handler._mediaPlayer.Play();
+
+                    // Force update the size when a new video is loaded
+                    handler.UpdateVideoViewSize();
                 }
             }
-        }
-
-        public static void MapPlay(MediaViewerHandler handler, MediaViewer viewer)
-        {
-            handler._mediaPlayer?.Play();
-        }
-
-        public static void MapPause(MediaViewerHandler handler, MediaViewer viewer)
-        {
-            handler._mediaPlayer?.Pause();
-        }
-
-        public static void MapSeekTo(MediaViewerHandler handler, MediaViewer viewer)
-        {
-            if (viewer.SeekPosition.HasValue && handler._mediaPlayer != null)
+            catch (Exception ex)
             {
-                handler._mediaPlayer.Time = (long)viewer.SeekPosition.Value.TotalMilliseconds;
+                Debug.WriteLine($"Error loading media source: {ex.Message}");
             }
         }
+
     }
 
     public class FileMediaSource

@@ -7,21 +7,51 @@
         public event Action<TimeSpan> PositionChanged;
         public event Action<TimeSpan> SeekRequested;
 
-        // Existing VideoUrl property
+        // Boolean property to control auto-play behavior
+        public static readonly BindableProperty AutoPlayProperty = BindableProperty.Create(
+            nameof(AutoPlay),
+            typeof(bool),
+            typeof(MediaViewer),
+            true);
+
+        public bool AutoPlay
+        {
+            get => (bool)GetValue(AutoPlayProperty);
+            set => SetValue(AutoPlayProperty, value);
+        }
+
+        // VideoUrl property - used for direct URL setting
         public static BindableProperty VideoUrlProperty = BindableProperty.Create(
             nameof(VideoUrl),
             typeof(string),
             typeof(MediaViewer),
             "",
-            defaultBindingMode: BindingMode.TwoWay);
+            defaultBindingMode: BindingMode.TwoWay,
+            propertyChanged: OnVideoUrlChanged);
+
+        private static void OnVideoUrlChanged(BindableObject bindable, object oldValue, object newValue)
+        {
+            if (bindable is MediaViewer viewer && newValue is string url && !string.IsNullOrEmpty(url))
+            {
+                // When the URL changes, update the Source property as well for consistency
+                if (Uri.TryCreate(url, UriKind.Absolute, out var uri))
+                {
+                    viewer.Source = uri;
+                }
+                else
+                {
+                    viewer.Source = url; // Local file path
+                }
+            }
+        }
 
         public string VideoUrl
         {
             get => (string)GetValue(VideoUrlProperty);
             set => SetValue(VideoUrlProperty, value);
         }
-        public TimeSpan? SeekPosition { get; set; }
-        // Position property
+
+        // Position property - current playback position
         public static readonly BindableProperty PositionProperty = BindableProperty.Create(
             nameof(Position),
             typeof(TimeSpan),
@@ -35,7 +65,15 @@
             set => SetValue(PositionProperty, value);
         }
 
-        // Duration property
+        // SeekPosition property - used for seeking operations
+        private TimeSpan? _seekPosition;
+        public TimeSpan? SeekPosition
+        {
+            get => _seekPosition;
+            set => _seekPosition = value;
+        }
+
+        // Duration property - total length of the media
         public static readonly BindableProperty DurationProperty = BindableProperty.Create(
             nameof(Duration),
             typeof(TimeSpan),
@@ -48,7 +86,7 @@
             set => SetValue(DurationProperty, value);
         }
 
-        // Current state property
+        // CurrentState property - playback state
         public static readonly BindableProperty CurrentStateProperty = BindableProperty.Create(
             nameof(CurrentState),
             typeof(MediaElementState),
@@ -61,7 +99,7 @@
             set => SetValue(CurrentStateProperty, value);
         }
 
-        // Source property
+        // Source property - the media source
         public static readonly BindableProperty SourceProperty = BindableProperty.Create(
             nameof(Source),
             typeof(object),
@@ -74,8 +112,23 @@
             set => SetValue(SourceProperty, value);
         }
 
+        // Subtitle properties
+        private Dictionary<TimeSpan, string> _primarySubtitles;
+        private Dictionary<TimeSpan, string> _secondarySubtitles;
+
+        public string PrimarySubtitleText { get; private set; }
+        public string SecondarySubtitleText { get; private set; }
+
         public MediaViewer()
         {
+            _primarySubtitles = new Dictionary<TimeSpan, string>();
+            _secondarySubtitles = new Dictionary<TimeSpan, string>();
+        }
+
+        // Playback control methods
+        public void Play()
+        {
+            PlayRequested?.Invoke();
         }
 
         public void Pause()
@@ -83,40 +136,31 @@
             PauseRequested?.Invoke();
         }
 
-        public void Play()
+        public void Stop()
         {
-            PlayRequested?.Invoke();
+            PauseRequested?.Invoke();
+            // Reset position
+            UpdatePosition(TimeSpan.Zero);
         }
 
         public async Task SeekTo(TimeSpan position)
         {
+            SeekPosition = position;
             SeekRequested?.Invoke(position);
         }
 
-        public void Stop()
-        {
-            PauseRequested?.Invoke();
-        }
-
-        // Method that platform handlers can call to update the current position
+        // Position and subtitle update methods
         public void UpdatePosition(TimeSpan position)
         {
             Position = position;
             PositionChanged?.Invoke(position);
+            UpdateSubtitles(position);
         }
 
-        // Add support for subtitle handling
-        internal Dictionary<TimeSpan, string> PrimarySubtitles { get; set; }
-        internal Dictionary<TimeSpan, string> SecondarySubtitles { get; set; }
-
-        public string PrimarySubtitleText { get; private set; }
-        public string SecondarySubtitleText { get; private set; }
-
-        // Method to update subtitles based on current position
         public void UpdateSubtitles(TimeSpan position)
         {
-            PrimarySubtitleText = GetSubtitleText(PrimarySubtitles, position);
-            SecondarySubtitleText = GetSubtitleText(SecondarySubtitles, position);
+            PrimarySubtitleText = GetSubtitleText(_primarySubtitles, position);
+            SecondarySubtitleText = GetSubtitleText(_secondarySubtitles, position);
 
             OnPropertyChanged(nameof(PrimarySubtitleText));
             OnPropertyChanged(nameof(SecondarySubtitleText));
@@ -134,15 +178,18 @@
                 .FirstOrDefault() ?? "";
         }
 
-        // Method to load subtitles
+        // Subtitle loading methods
         public void LoadSubtitles(string filePath, bool isPrimary)
         {
             var subtitles = ParseSrtFile(filePath);
 
             if (isPrimary)
-                PrimarySubtitles = subtitles;
+                _primarySubtitles = subtitles;
             else
-                SecondarySubtitles = subtitles;
+                _secondarySubtitles = subtitles;
+
+            // Update subtitles immediately for current position
+            UpdateSubtitles(Position);
         }
 
         private Dictionary<TimeSpan, string> ParseSrtFile(string filePath)
@@ -182,8 +229,9 @@
                     }
                 }
             }
-            catch
+            catch (Exception ex)
             {
+                System.Diagnostics.Debug.WriteLine($"Error parsing SRT file: {ex.Message}");
                 return new Dictionary<TimeSpan, string>();
             }
 
@@ -191,12 +239,13 @@
         }
     }
 
-    // Define MediaElementState enum if not already defined
+    // MediaElementState enum
     public enum MediaElementState
     {
         None,
         Playing,
         Paused,
-        Stopped
+        Stopped,
+        Failed
     }
 }
