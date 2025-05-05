@@ -98,13 +98,13 @@ namespace VidLingo
             {
                 mediaElement.WidthRequest = DeviceDisplay.MainDisplayInfo.Width;
                 mediaElement.HeightRequest = DeviceDisplay.MainDisplayInfo.Height;
-                controlBars.IsVisible = false;
+                //controlBars.IsVisible = false;
             }
             else
             {
                 mediaElement.WidthRequest = -1;
                 mediaElement.HeightRequest = -1;
-                controlBars.IsVisible = true;
+                //controlBars.IsVisible = true;
             }
         }
 
@@ -236,15 +236,15 @@ namespace VidLingo
                     FileTypes = new FilePickerFileType(
                         new Dictionary<DevicePlatform, IEnumerable<string>>
                         {
-                    { DevicePlatform.WinUI, new[] { ".mp4", ".mkv", ".webm" } },
-                    { DevicePlatform.Android, new[] { "video/*" } },
-                    { DevicePlatform.iOS, new[] { "public.movie" } }
+                            { DevicePlatform.WinUI, new[] { ".mp4", ".mkv", ".webm" } },
+                            { DevicePlatform.Android, new[] { "video/*" } },
+                            { DevicePlatform.iOS, new[] { "public.movie" } }
                         })
                 });
 
                 if (result != null)
                 {
-                    mediaElement.Source = result.FullPath;
+                    VideoUrl = result.FullPath;
                 }
             }
             catch (Exception ex)
@@ -272,7 +272,7 @@ namespace VidLingo
         {
             if (Uri.IsWellFormedUriString(VideoUrl, UriKind.Absolute))
             {
-                mediaElement.Source = MediaSource.FromUri(new Uri(VideoUrl));
+                VideoUrl = VideoUrl;
             }
             else
             {

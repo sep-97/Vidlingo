@@ -1,68 +1,56 @@
 ﻿<?xml version="1.0" encoding="utf-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-             xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"  
-             xmlns:controls="clr-namespace:VidLingo.Controls"
-             x:Class="VidLingo.MainPage">
+<ContentPage 
+        xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+        xmlns:controls="clr-namespace:VidLingo.Controls"
+        x:Class="VidLingo.MainPage">
 
-    <Grid x:Name="topControls"
-          RowDefinitions="Auto, *"
-          ColumnDefinitions="*"
-          Padding="10"
-          RowSpacing="15">
+    <Grid
+      RowDefinitions="Auto, *"
+      Padding="10"
+      RowSpacing="15">
 
         <!-- Top section: Input controls -->
         <HorizontalStackLayout Grid.Row="0" Spacing="10" HorizontalOptions="Center">
-            <Button Text="ویدیو" 
-                    Clicked="BrowseButton_Clicked"
-                    WidthRequest="120"/>
-            <Button Text="زیرنویس اصلی"
-                    Clicked="SelectPrimarySubtitle_Clicked"
-                    WidthRequest="120"/>
-            <Button Text="زیرنویس دوم"
-                    Clicked="SelectSecondarySubtitle_Clicked"
-                    WidthRequest="120"/>
-            <Button Text="محل ذخیره کلمات"
-                    Clicked="SelectSaveFile_Clicked"
-                    WidthRequest="120"/>
+            <Button Text="ویدیو" Clicked="BrowseButton_Clicked" WidthRequest="120" />
+            <Button Text="زیرنویس اصلی" Clicked="SelectPrimarySubtitle_Clicked" WidthRequest="120" />
+            <Button Text="زیرنویس دوم" Clicked="SelectSecondarySubtitle_Clicked" WidthRequest="120" />
+            <Button Text="محل ذخیره کلمات" Clicked="SelectSaveFile_Clicked" WidthRequest="120" />
         </HorizontalStackLayout>
 
-        <!-- Middle section: Video player -->
         <Grid Grid.Row="1" VerticalOptions="Fill" HorizontalOptions="Fill">
-            <!-- Video container -->
-            <controls:MediaViewer x:Name="mediaElement"
-                                  VerticalOptions="Fill" 
-                                  HorizontalOptions="Fill"
-                                  HeightRequest="400"
-                                  WidthRequest="700"
-                                  VideoUrl="{Binding VideoUrl}"/>
+            <controls:MediaViewer
+          x:Name="mediaElement"
+          Source="{Binding VideoUrl}"
+          WidthRequest="700"
+          HeightRequest="400"
+          HorizontalOptions="Fill"
+          VerticalOptions="Fill" />
 
-            <!-- Subtitles display on top of video but above playback controls -->
-            <VerticalStackLayout VerticalOptions="End"
-                                 HorizontalOptions="Fill"
-                                 Margin="0,0,0,100"
-                                 Spacing="8"
-                                 ZIndex="1">
-                <Label x:Name="primarySubtitleLabel"
-                       Text="{Binding Source={x:Reference mediaElement}, Path=PrimarySubtitleText}"
-                       FontSize="18"
-                       TextColor="White"
-                       BackgroundColor="#80000000"
-                       HorizontalOptions="Fill"
-                       Padding="10"
-                       HorizontalTextAlignment="Center">
+            <VerticalStackLayout
+          VerticalOptions="End"
+          HorizontalOptions="Fill"
+          Margin="0,0,0,100"
+          Spacing="8"
+          ZIndex="1">
+                <Label
+            Text="{Binding Source={x:Reference mediaElement}, Path=PrimarySubtitleText}"
+            FontSize="18"
+            TextColor="White"
+            BackgroundColor="#80000000"
+            Padding="10"
+            HorizontalTextAlignment="Center">
                     <Label.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnSubtitleTapped" />
                     </Label.GestureRecognizers>
                 </Label>
-                <Label x:Name="secondarySubtitleLabel"
-                       Text="{Binding Source={x:Reference mediaElement}, Path=SecondarySubtitleText}"
-                       FontSize="18"
-                       TextColor="White"
-                       BackgroundColor="#80000000"
-                       HorizontalOptions="Fill"
-                       Padding="10"
-                       HorizontalTextAlignment="Center">
+                <Label
+            Text="{Binding Source={x:Reference mediaElement}, Path=SecondarySubtitleText}"
+            FontSize="18"
+            TextColor="White"
+            BackgroundColor="#80000000"
+            Padding="10"
+            HorizontalTextAlignment="Center">
                     <Label.GestureRecognizers>
                         <TapGestureRecognizer Tapped="OnSubtitleTapped" />
                     </Label.GestureRecognizers>
@@ -70,49 +58,29 @@
             </VerticalStackLayout>
         </Grid>
 
-        <!-- Playback control bar -->
-        <Grid x:Name="controlBars"
-              Grid.Row="1"
-              VerticalOptions="End"
-              ZIndex="2"
-              Padding="0,0,0,20">
+        <!-- Playback controls -->
+        <Grid
+        Grid.Row="1"
+        VerticalOptions="End"
+        ZIndex="2"
+        Padding="0,0,0,20">
             <VerticalStackLayout Spacing="10">
-                <!-- Progress slider -->
-                <Slider x:Name="progressSlider"
-                        Minimum="0"
-                        Maximum="1"
-                        ValueChanged="OnProgressSliderValueChanged"
-                        ThumbColor="Orange"
-                        MinimumTrackColor="Gray"
-                        MaximumTrackColor="DarkGray"
-                        Margin="20,0"/>
+                <Slider
+            x:Name="progressSlider"
+            Minimum="0" Maximum="1"
+            ValueChanged="OnProgressSliderValueChanged"
+            ThumbColor="Orange"
+            MinimumTrackColor="Gray"
+            MaximumTrackColor="DarkGray"
+            Margin="20,0" />
 
                 <HorizontalStackLayout HorizontalOptions="Center" Spacing="30">
-                    <!-- Time display -->
-                    <Label x:Name="currentTimeLabel"
-                           Text="00:00"
-                           FontSize="14"
-                           TextColor="White"/>
-
-                    <!-- Control buttons -->
-                    <Button Text="⏮" 
-                            Clicked="SeekBackward_Clicked"
-                            FontSize="20"/>
-                    <Button x:Name="playPauseButton"
-                            Text="▶" 
-                            Clicked="PlayPause_Clicked"
-                            FontSize="24"/>
-                    <Button Text="⏭" 
-                            Clicked="SeekForward_Clicked"
-                            FontSize="20"/>
-                    <Button Text="⛶" 
-                            Clicked="ToggleFullScreen_Clicked"
-                            FontSize="24"/>
-
-                    <Label x:Name="durationLabel"
-                           Text="00:00"
-                           FontSize="14"
-                           TextColor="White"/>
+                    <Label x:Name="currentTimeLabel" Text="00:00" FontSize="14" TextColor="White" />
+                    <Button Text="⏮" Clicked="SeekBackward_Clicked" FontSize="20" />
+                    <Button x:Name="playPauseButton" Text="▶" Clicked="PlayPause_Clicked" FontSize="24" />
+                    <Button Text="⏭" Clicked="SeekForward_Clicked" FontSize="20" />
+                    <Button Text="⛶" Clicked="ToggleFullScreen_Clicked" FontSize="24" />
+                    <Label x:Name="durationLabel" Text="00:00" FontSize="14" TextColor="White" />
                 </HorizontalStackLayout>
             </VerticalStackLayout>
         </Grid>
