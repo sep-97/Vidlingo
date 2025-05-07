@@ -12,7 +12,8 @@
 		The Mac App Store will NOT accept apps with ONLY maccatalyst-arm64 indicated;
 		either BOTH runtimes must be indicated or ONLY macatalyst-x64. -->
 		<!-- For example: <RuntimeIdentifiers>maccatalyst-x64;maccatalyst-arm64</RuntimeIdentifiers> -->
-
+		<DisableImplicitRIDInference>true</DisableImplicitRIDInference>
+		<RuntimeIdentifier>win10-x64</RuntimeIdentifier>
 		<OutputType>Exe</OutputType>
 		<RootNamespace>VidLingo</RootNamespace>
 		<UseMaui>true</UseMaui>
@@ -59,17 +60,14 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="CommunityToolkit.Maui" Version="8.0.1" /> 
-		<PackageReference Include="CommunityToolkit.Maui.MediaElement" Version="4.0.1" /> 
-		<PackageReference Include="LibVLCSharp" Version="3.9.3" /> 
-		<PackageReference Include="LibVLCSharp.MAUI" Version="3.9.3" />
-		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" /> 
-		<PackageReference Include="Microsoft.Maui.Controls.Compatibility" Version="$(MauiVersion)" />
-		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="8.0.0" />
-		<PackageReference Include="Microsoft.Maui.Graphics.Skia" Version="8.0.100" />
+	
 		<PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
-		<PackageReference Include="SkiaSharp" Version="3.116.1" />
-		<PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.21" /> 
+		<PackageReference Include="CommunityToolkit.Maui" Version="8.0.1" />
+		<PackageReference Include="gstreamer-sharp-netcore" Version="0.0.8" />
+		<PackageReference Include="Microsoft.WindowsAppSDK" Version="1.5.240802000" />
+	</ItemGroup>
+	<ItemGroup>
+	  <Folder Include="Handlers\" />
 	</ItemGroup>
 
 </Project>

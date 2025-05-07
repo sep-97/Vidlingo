@@ -1,42 +1,30 @@
 ﻿using CommunityToolkit.Maui;
-using LibVLCSharp.MAUI;
-using VidLingo.Controls;
 using VidLingo.Services;
-#if WINDOWS
-using VidLingo.Handlers; // ⚡ اینم اضافه کن چون MediaViewerHandler اونجاست
-#endif
-namespace VidLingo
+using Microsoft.Extensions.Logging;
+using VidLingo.Controls;
+
+
+
+namespace VidLingo;
+
+public static class MauiProgram
 {
-    public static class MauiProgram
+    public static MauiApp CreateMauiApp()
     {
-        public static MauiApp CreateMauiApp()
+        var builder = MauiApp.CreateBuilder();
+
+        builder
+            .UseMauiApp<App>()
+            .UseMauiCommunityToolkit();
+  
+        builder.Services.AddSingleton<IFolderPicker>(_ =>
         {
-            var builder = MauiApp.CreateBuilder();
-
-            builder
-                .UseMauiApp<App>()
-                .UseLibVLCSharp()
-                .UseMauiCommunityToolkit()
-                .UseMauiCommunityToolkitMediaElement()
-                .ConfigureMauiHandlers(handlers =>
-                {
-#if WINDOWS
-                    handlers.AddHandler<MediaViewer, VidLingo.Handlers.MediaViewerHandler>();
-#endif
-                });
-
-            builder.Services.AddSingleton<IFolderPicker>(_ =>
-            {
-#if ANDROID
-                throw new PlatformNotSupportedException();
-#elif WINDOWS
+            #if WINDOWS
                 return new WindowsFolderPicker();
-#else
+            #else
                 throw new PlatformNotSupportedException();
-#endif
-            });
-
-            return builder.Build();
-        }
+            #endif
+        });
+        return builder.Build();
     }
 }
