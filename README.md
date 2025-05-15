@@ -1,3 +1,7 @@
+# .Net MAUI IS TRASH DO NOT USE IT !
+
+but : 
+
 # VidLingo: Cross-Platform Video Player with Subtitles, Word Translation, and Reminders  
 
 **VidLingo** is a cross-platform video player built for language learners and movie enthusiasts. Available on **Windows, macOS, and Linux**, **VidLingo** allows users to watch videos with subtitles, click on words for instant translation, and set reminders to review translations later. It's the perfect tool for turning your video-watching experience into a language learning opportunity.  
