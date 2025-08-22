@@ -1,5 +1,4 @@
 
-but : 
 
 # VidLingo: Cross-Platform Video Player with Subtitles, Word Translation, and Reminders  
 
