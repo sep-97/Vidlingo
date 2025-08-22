@@ -1,4 +1,3 @@
-# .Net MAUI IS TRASH DO NOT USE IT !
 
 but : 
 
