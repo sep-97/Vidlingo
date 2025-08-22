@@ -1,0 +1,34 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:VidLingo.Controls"
+             x:Class="VidLingo.MainPage"
+             Title="VidLingo Player">
+
+    <Grid RowDefinitions="*, Auto, Auto">
+        <!-- Media Viewer (شامل FFmpegPlayer) -->
+        <controls:MediaViewer x:Name="videoPlayer" 
+                              Grid.Row="0" 
+                              BackgroundColor="Black" 
+                              VideoUrl="{Binding VideoUrl}"
+                              HorizontalOptions="FillAndExpand" 
+                              VerticalOptions="FillAndExpand" />
+
+        <!-- Placeholder برای کنترل‌های پخش -->
+        <HorizontalStackLayout Grid.Row="1" Spacing="10" Padding="10" HorizontalOptions="Center">
+            <Button Text="انتخاب ویدیو" Clicked="OnPickVideoClicked" />
+            <Button Text="پخش" Clicked="OnPlayClicked" />
+            <Button Text="مکث" Clicked="OnPauseClicked" />
+            <Button Text="توقف" Clicked="OnStopClicked" />
+            <Label Text="{Binding VideoPlayer.Position, StringFormat='{0:mm\\:ss}'}" VerticalOptions="Center" />
+            <Slider Minimum="0" Maximum="{Binding VideoPlayer.Duration.TotalSeconds}" Value="{Binding VideoPlayer.Position.TotalSeconds}" WidthRequest="200" />
+            <Label Text="{Binding VideoPlayer.Duration, StringFormat='{0:mm\\:ss}'}" VerticalOptions="Center" />
+        </HorizontalStackLayout>
+
+        <!-- Placeholder برای زیرنویس‌ها -->
+        <VerticalStackLayout Grid.Row="2" Padding="10">
+            <Label Text="{Binding VideoPlayer.PrimarySubtitleText}" TextColor="White" HorizontalOptions="Center" />
+            <Label Text="{Binding VideoPlayer.SecondarySubtitleText}" TextColor="Gray" HorizontalOptions="Center" />
+        </VerticalStackLayout>
+    </Grid>
+</ContentPage>
