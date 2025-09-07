@@ -17,6 +17,8 @@
 *.pdb
 *.dll
 *.exe
+# Allow FFmpeg binaries
+!VidLingo/FFmpeg/*.exe
 apphost.exe
 *.runtimeconfig.json
 *.AssemblyInfo.cs
