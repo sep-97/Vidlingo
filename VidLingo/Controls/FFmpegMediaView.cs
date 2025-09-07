@@ -1,0 +1,273 @@
+﻿using Microsoft.Maui.Controls;
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
+using System.Diagnostics;
+using Windows.Storage.Streams;
+using FFMpegCore;
+using FFMpegCore.Enums;
+using FFMpegCore.Arguments;
+
+namespace VidLingo.Controls
+{
+    public class FFmpegMediaView : View
+    {
+        public Microsoft.UI.Xaml.Controls.Image PlatformImage { get; set; }
+
+        private CancellationTokenSource _playbackCts;
+        private string _currentVideoPath;
+        private bool _isPlayingInternal = false;
+        private TimeSpan _currentPosition = TimeSpan.Zero;
+        private TimeSpan _totalDuration = TimeSpan.Zero;
+        private IMediaAnalysis _mediaAnalysis;
+
+        public FFmpegMediaView()
+        {
+            PlatformImage = new Microsoft.UI.Xaml.Controls.Image();
+
+            // تنظیم مسیر FFmpeg
+            var ffmpegPath = Path.Combine(AppContext.BaseDirectory, "FFmpeg", "ffmpeg.exe");
+            var ffprobePath = Path.Combine(AppContext.BaseDirectory, "FFmpeg", "ffprobe.exe");
+
+            if (File.Exists(ffmpegPath) && File.Exists(ffprobePath))
+            {
+                GlobalFFOptions.Configure(options => options.BinaryFolder = Path.Combine(AppContext.BaseDirectory, "FFmpeg"));
+            }
+        }
+
+        public static readonly BindableProperty SourceProperty =
+            BindableProperty.Create(
+                nameof(Source),
+                typeof(string),
+                typeof(FFmpegMediaView),
+                default(string),
+                propertyChanged: OnSourceChanged);
+
+        public string? Source
+        {
+            get => (string?)GetValue(SourceProperty);
+            set => SetValue(SourceProperty, value);
+        }
+
+        private static void OnSourceChanged(BindableObject bindable, object oldValue, object newValue)
+        {
+            if (bindable is FFmpegMediaView player)
+            {
+                player._currentVideoPath = newValue as string;
+                _ = player.InitializeVideoAsync(player._currentVideoPath);
+            }
+        }
+
+        // رویدادها
+        public event EventHandler PlaybackStarted;
+        public event EventHandler PlaybackPaused;
+        public event EventHandler PlaybackStopped;
+        public event EventHandler<TimeSpan> PositionUpdated;
+        public event EventHandler<TimeSpan> DurationUpdated;
+        public event EventHandler PlaybackEnded;
+        public event EventHandler<string> ErrorOccurred;
+
+        public enum PlaybackState
+        {
+            None,
+            Loading,
+            Playing,
+            Paused,
+            Stopped,
+            Error
+        }
+
+        private PlaybackState _currentState = PlaybackState.None;
+        public PlaybackState CurrentState
+        {
+            get => _currentState;
+            private set
+            {
+                if (_currentState != value)
+                {
+                    _currentState = value;
+                    OnPropertyChanged(nameof(CurrentState));
+                }
+            }
+        }
+
+        // متدهای کنترل پخش
+        public async void Play()
+        {
+            if (_isPlayingInternal) return;
+
+            Debug.WriteLine("FFmpegMediaView: Play requested.");
+            _playbackCts = new CancellationTokenSource();
+            _isPlayingInternal = true;
+            CurrentState = PlaybackState.Playing;
+            PlaybackStarted?.Invoke(this, EventArgs.Empty);
+
+            await StartPlaybackAsync(_currentVideoPath, _playbackCts.Token, _currentPosition);
+        }
+
+        public void Pause()
+        {
+            if (!_isPlayingInternal) return;
+
+            Debug.WriteLine("FFmpegMediaView: Pause requested.");
+            _playbackCts?.Cancel();
+            _isPlayingInternal = false;
+            CurrentState = PlaybackState.Paused;
+            PlaybackPaused?.Invoke(this, EventArgs.Empty);
+        }
+
+        public void Stop()
+        {
+            Debug.WriteLine("FFmpegMediaView: Stop requested.");
+            _playbackCts?.Cancel();
+            _isPlayingInternal = false;
+            CurrentState = PlaybackState.Stopped;
+            _currentPosition = TimeSpan.Zero;
+            PlaybackStopped?.Invoke(this, EventArgs.Empty);
+
+            if (PlatformImage != null)
+            {
+                PlatformImage.Source = null;
+            }
+        }
+
+        public async void Seek(TimeSpan position)
+        {
+            Debug.WriteLine($"FFmpegMediaView: Seek requested to {position}.");
+            _currentPosition = position;
+
+            if (_isPlayingInternal)
+            {
+                Pause();
+                Play();
+            }
+            else
+            {
+                await UpdateFrameAtPositionAsync(position);
+            }
+        }
+
+        private async Task InitializeVideoAsync(string videoPath)
+        {
+            if (string.IsNullOrEmpty(videoPath) || !File.Exists(videoPath))
+            {
+                ErrorOccurred?.Invoke(this, "Video file not found or path is empty.");
+                CurrentState = PlaybackState.Error;
+                return;
+            }
+
+            CurrentState = PlaybackState.Loading;
+            Debug.WriteLine($"Initializing video: {videoPath}");
+
+            try
+            {
+                _mediaAnalysis = await FFProbe.AnalyseAsync(videoPath);
+                _totalDuration = _mediaAnalysis.Duration;
+                DurationUpdated?.Invoke(this, _totalDuration);
+                CurrentState = PlaybackState.None;
+
+                // نمایش فریم اول
+                await UpdateFrameAtPositionAsync(TimeSpan.Zero);
+            }
+            catch (Exception ex)
+            {
+                ErrorOccurred?.Invoke(this, $"Failed to analyze video: {ex.Message}");
+                CurrentState = PlaybackState.Error;
+            }
+        }
+
+        private async Task StartPlaybackAsync(string videoPath, CancellationToken token, TimeSpan startPosition)
+        {
+            if (string.IsNullOrEmpty(videoPath) || _mediaAnalysis == null) return;
+
+            var frameRate = _mediaAnalysis.PrimaryVideoStream?.FrameRate ?? 30;
+            var frameInterval = TimeSpan.FromSeconds(1.0 / frameRate);
+            var currentTime = startPosition;
+
+            while (!token.IsCancellationRequested && currentTime < _totalDuration)
+            {
+                try
+                {
+                    await UpdateFrameAtPositionAsync(currentTime);
+
+                    _currentPosition = currentTime;
+                    PositionUpdated?.Invoke(this, _currentPosition);
+
+                    await Task.Delay(frameInterval, token);
+                    currentTime = currentTime.Add(frameInterval);
+                }
+                catch (OperationCanceledException)
+                {
+                    Debug.WriteLine("Playback cancelled.");
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    ErrorOccurred?.Invoke(this, $"Playback error: {ex.Message}");
+                    Stop();
+                    break;
+                }
+            }
+
+            if (currentTime >= _totalDuration)
+            {
+                PlaybackEnded?.Invoke(this, EventArgs.Empty);
+                Stop();
+            }
+        }
+
+        private async Task UpdateFrameAtPositionAsync(TimeSpan position)
+        {
+            if (string.IsNullOrEmpty(_currentVideoPath)) return;
+
+            try
+            {
+                var tempOutputPath = Path.Combine(Path.GetTempPath(), $"ffmpeg_frame_{Guid.NewGuid()}.png");
+
+                await FFMpeg.SnapshotAsync(_currentVideoPath, tempOutputPath, null, position);
+                await DisplayFrameAsync(tempOutputPath);
+
+                // پاک کردن فایل موقت
+                if (File.Exists(tempOutputPath))
+                {
+                    File.Delete(tempOutputPath);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Error updating frame: {ex.Message}");
+                ErrorOccurred?.Invoke(this, $"Error updating frame: {ex.Message}");
+            }
+        }
+
+        private async Task DisplayFrameAsync(string imagePath)
+        {
+            if (string.IsNullOrEmpty(imagePath) || !File.Exists(imagePath)) return;
+
+            await MainThread.InvokeOnMainThreadAsync(async () =>
+            {
+                try
+                {
+                    using (var fileStream = File.OpenRead(imagePath))
+                    {
+                        var bitmap = new BitmapImage();
+                        await bitmap.SetSourceAsync(fileStream.AsRandomAccessStream());
+                        PlatformImage.Source = bitmap;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Error displaying frame: {ex.Message}");
+                    ErrorOccurred?.Invoke(this, $"Error displaying frame: {ex.Message}");
+                }
+            });
+        }
+
+        protected override void OnPropertyChanged(string propertyName = null)
+        {
+            base.OnPropertyChanged(propertyName);
+        }
+    }
+}
