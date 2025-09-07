@@ -27,4 +27,74 @@ public partial class MainPage : ContentPage
         BindingContext = this;
     }
 
+    private async void OnPickVideoClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            var result = await FilePicker.PickAsync(new PickOptions
+            {
+                PickerTitle = "Select a video file",
+                FileTypes = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
+                {
+                    { DevicePlatform.WinUI, new[] { ".mp4", ".avi", ".mkv", ".mov", ".wmv", ".flv", ".webm" } }
+                })
+            });
+
+            if (result != null)
+            {
+                VideoUrl = result.FullPath;
+                await DisplayAlert("Video Selected", $"Selected: {result.FileName}", "OK");
+            }
+        }
+        catch (Exception ex)
+        {
+            await DisplayAlert("Error", $"Failed to pick video: {ex.Message}", "OK");
+        }
+    }
+
+    private void OnPlayClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(VideoUrl))
+            {
+                DisplayAlert("No Video", "Please select a video file first", "OK");
+                return;
+            }
+
+            videoPlayer.Play();
+            _isPlaying = true;
+        }
+        catch (Exception ex)
+        {
+            DisplayAlert("Playback Error", $"Failed to play video: {ex.Message}", "OK");
+        }
+    }
+
+    private void OnPauseClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            videoPlayer.Pause();
+            _isPlaying = false;
+        }
+        catch (Exception ex)
+        {
+            DisplayAlert("Pause Error", $"Failed to pause video: {ex.Message}", "OK");
+        }
+    }
+
+    private void OnStopClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            videoPlayer.Stop();
+            _isPlaying = false;
+        }
+        catch (Exception ex)
+        {
+            DisplayAlert("Stop Error", $"Failed to stop video: {ex.Message}", "OK");
+        }
+    }
+
 }

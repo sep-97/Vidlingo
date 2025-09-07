@@ -9,6 +9,7 @@ using Windows.Storage.Streams;
 using FFMpegCore;
 using FFMpegCore.Enums;
 using FFMpegCore.Arguments;
+using VidLingo.Classes;
 
 namespace VidLingo.Controls
 {
@@ -27,13 +28,27 @@ namespace VidLingo.Controls
         {
             PlatformImage = new Microsoft.UI.Xaml.Controls.Image();
 
-            // تنظیم مسیر FFmpeg
+            // Log system information
+            DebugHelper.LogInfo("FFmpegMediaView constructor called");
+            DebugHelper.LogFFmpegPath();
+
+            // Check and configure FFmpeg path
             var ffmpegPath = Path.Combine(AppContext.BaseDirectory, "FFmpeg", "ffmpeg.exe");
             var ffprobePath = Path.Combine(AppContext.BaseDirectory, "FFmpeg", "ffprobe.exe");
 
             if (File.Exists(ffmpegPath) && File.Exists(ffprobePath))
             {
                 GlobalFFOptions.Configure(options => options.BinaryFolder = Path.Combine(AppContext.BaseDirectory, "FFmpeg"));
+                DebugHelper.LogInfo("FFmpeg binaries found and configured successfully.");
+            }
+            else
+            {
+                DebugHelper.LogError("FFmpeg binaries not found!");
+                DebugHelper.LogError("Please place ffmpeg.exe and ffprobe.exe in the FFmpeg folder.");
+                
+                // Trigger error event
+                Task.Run(() => ErrorOccurred?.Invoke(this, 
+                    "FFmpeg binaries not found. Please download and place ffmpeg.exe and ffprobe.exe in the FFmpeg folder."));
             }
         }
 
@@ -153,7 +168,9 @@ namespace VidLingo.Controls
         {
             if (string.IsNullOrEmpty(videoPath) || !File.Exists(videoPath))
             {
-                ErrorOccurred?.Invoke(this, "Video file not found or path is empty.");
+                var errorMsg = string.IsNullOrEmpty(videoPath) ? "Video path is empty" : $"Video file not found: {videoPath}";
+                Debug.WriteLine($"ERROR: {errorMsg}");
+                ErrorOccurred?.Invoke(this, errorMsg);
                 CurrentState = PlaybackState.Error;
                 return;
             }
@@ -163,17 +180,32 @@ namespace VidLingo.Controls
 
             try
             {
+                // Check if FFmpeg is properly configured
+                var ffmpegPath = Path.Combine(AppContext.BaseDirectory, "FFmpeg", "ffmpeg.exe");
+                if (!File.Exists(ffmpegPath))
+                {
+                    throw new FileNotFoundException("FFmpeg executable not found. Please ensure ffmpeg.exe is in the FFmpeg folder.");
+                }
+
+                Debug.WriteLine("Starting video analysis...");
                 _mediaAnalysis = await FFProbe.AnalyseAsync(videoPath);
                 _totalDuration = _mediaAnalysis.Duration;
                 DurationUpdated?.Invoke(this, _totalDuration);
                 CurrentState = PlaybackState.None;
 
-                // نمایش فریم اول
+                Debug.WriteLine($"Video analysis complete. Duration: {_totalDuration}");
+                Debug.WriteLine($"Video format: {_mediaAnalysis.Format.FormatName}");
+                Debug.WriteLine($"Video resolution: {_mediaAnalysis.PrimaryVideoStream?.Width}x{_mediaAnalysis.PrimaryVideoStream?.Height}");
+
+                // Display first frame
                 await UpdateFrameAtPositionAsync(TimeSpan.Zero);
             }
             catch (Exception ex)
             {
-                ErrorOccurred?.Invoke(this, $"Failed to analyze video: {ex.Message}");
+                var errorMsg = $"Failed to analyze video: {ex.Message}";
+                Debug.WriteLine($"ERROR: {errorMsg}");
+                Debug.WriteLine($"Stack trace: {ex.StackTrace}");
+                ErrorOccurred?.Invoke(this, errorMsg);
                 CurrentState = PlaybackState.Error;
             }
         }
