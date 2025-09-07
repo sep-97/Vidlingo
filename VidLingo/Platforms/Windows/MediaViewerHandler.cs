@@ -3,13 +3,14 @@ using Microsoft.UI.Xaml.Controls;
 using VidLingo.Controls;
 using WinUIGrid = Microsoft.UI.Xaml.Controls.Grid;
 using System.Diagnostics;
+using Microsoft.UI.Xaml;
 
 namespace VidLingo.Handlers
 {
     public partial class MediaViewerHandler : ViewHandler<MediaViewer, WinUIGrid>
     {
-        private WinUIGrid _platformView;
-        private FFmpegMediaView _ffmpegView;
+        private WinUIGrid? _platformView;
+        private FFmpegMediaView? _ffmpegView;
 
         public MediaViewerHandler() : base(PropertyMapper)
         {
@@ -29,7 +30,7 @@ namespace VidLingo.Handlers
             // Create FFmpegMediaView as child
             _ffmpegView = new FFmpegMediaView();
             
-            // Subscribe to events
+            // Subscribe to MediaViewer events
             if (VirtualView != null)
             {
                 VirtualView.PlayRequested += OnPlayRequested;
@@ -37,14 +38,24 @@ namespace VidLingo.Handlers
                 VirtualView.SeekRequested += OnSeekRequested;
             }
 
-            // For now, just add a simple placeholder
-            var textBlock = new Microsoft.UI.Xaml.Controls.TextBlock
+            // Subscribe to FFmpegMediaView events to forward to MediaViewer
+            if (_ffmpegView != null)
             {
-                Text = "VidLingo Media Player",
-                HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Center,
-                VerticalAlignment = Microsoft.UI.Xaml.VerticalAlignment.Center
-            };
-            _platformView.Children.Add(textBlock);
+                _ffmpegView.PositionUpdated += OnPositionUpdated;
+                _ffmpegView.DurationUpdated += OnDurationUpdated;
+                _ffmpegView.ErrorOccurred += OnErrorOccurred;
+                _ffmpegView.PlaybackStarted += OnPlaybackStarted;
+                _ffmpegView.PlaybackPaused += OnPlaybackPaused;
+                _ffmpegView.PlaybackStopped += OnPlaybackStopped;
+                _ffmpegView.PlaybackEnded += OnPlaybackEnded;
+            }
+
+            // Add the FFmpegMediaView's platform image to our grid
+            if (_ffmpegView?.PlatformImage != null)
+            {
+                _platformView.Children.Add(_ffmpegView.PlatformImage);
+                Debug.WriteLine("Added FFmpegMediaView PlatformImage to MediaViewer");
+            }
 
             Debug.WriteLine("MediaViewer platform view created");
             return _platformView;
@@ -58,12 +69,24 @@ namespace VidLingo.Handlers
 
         protected override void DisconnectHandler(WinUIGrid platformView)
         {
-            // Unsubscribe from events
+            // Unsubscribe from MediaViewer events
             if (VirtualView != null)
             {
                 VirtualView.PlayRequested -= OnPlayRequested;
                 VirtualView.PauseRequested -= OnPauseRequested;
                 VirtualView.SeekRequested -= OnSeekRequested;
+            }
+
+            // Unsubscribe from FFmpegMediaView events
+            if (_ffmpegView != null)
+            {
+                _ffmpegView.PositionUpdated -= OnPositionUpdated;
+                _ffmpegView.DurationUpdated -= OnDurationUpdated;
+                _ffmpegView.ErrorOccurred -= OnErrorOccurred;
+                _ffmpegView.PlaybackStarted -= OnPlaybackStarted;
+                _ffmpegView.PlaybackPaused -= OnPlaybackPaused;
+                _ffmpegView.PlaybackStopped -= OnPlaybackStopped;
+                _ffmpegView.PlaybackEnded -= OnPlaybackEnded;
             }
 
             // Clean up
@@ -97,22 +120,66 @@ namespace VidLingo.Handlers
             handler._ffmpegView.Source = view.Source.ToString();
         }
 
+        // Event handlers for MediaViewer -> FFmpegMediaView
         private void OnPlayRequested()
         {
-            Debug.WriteLine("Play requested");
+            Debug.WriteLine("MediaViewerHandler: Play requested");
             _ffmpegView?.Play();
         }
 
         private void OnPauseRequested()
         {
-            Debug.WriteLine("Pause requested");
+            Debug.WriteLine("MediaViewerHandler: Pause requested");
             _ffmpegView?.Pause();
         }
 
         private void OnSeekRequested(TimeSpan position)
         {
-            Debug.WriteLine($"Seek requested to: {position}");
+            Debug.WriteLine($"MediaViewerHandler: Seek requested to: {position}");
             _ffmpegView?.Seek(position);
+        }
+
+        // Event handlers for FFmpegMediaView -> MediaViewer
+        private void OnPositionUpdated(object? sender, TimeSpan position)
+        {
+            if (VirtualView != null)
+            {
+                VirtualView.UpdatePosition(position);
+            }
+        }
+
+        private void OnDurationUpdated(object? sender, TimeSpan duration)
+        {
+            if (VirtualView != null)
+            {
+                VirtualView.Duration = duration;
+            }
+        }
+
+        private void OnErrorOccurred(object? sender, string error)
+        {
+            Debug.WriteLine($"FFmpegMediaView Error: {error}");
+            // Could show error in UI or handle it appropriately
+        }
+
+        private void OnPlaybackStarted(object? sender, EventArgs e)
+        {
+            Debug.WriteLine("Playback started");
+        }
+
+        private void OnPlaybackPaused(object? sender, EventArgs e)
+        {
+            Debug.WriteLine("Playback paused");
+        }
+
+        private void OnPlaybackStopped(object? sender, EventArgs e)
+        {
+            Debug.WriteLine("Playback stopped");
+        }
+
+        private void OnPlaybackEnded(object? sender, EventArgs e)
+        {
+            Debug.WriteLine("Playback ended");
         }
     }
 }

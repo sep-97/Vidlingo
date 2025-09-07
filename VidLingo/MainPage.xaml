@@ -20,15 +20,15 @@
             <Button Text="Play" Clicked="OnPlayClicked" />
             <Button Text="Pause" Clicked="OnPauseClicked" />
             <Button Text="Stop" Clicked="OnStopClicked" />
-            <Label Text="{Binding VideoPlayer.Position, StringFormat='{0:mm\\:ss}'}" VerticalOptions="Center" />
-            <Slider Minimum="0" Maximum="{Binding VideoPlayer.Duration.TotalSeconds}" Value="{Binding VideoPlayer.Position.TotalSeconds}" WidthRequest="200" />
-            <Label Text="{Binding VideoPlayer.Duration, StringFormat='{0:mm\\:ss}'}" VerticalOptions="Center" />
+            <Label Text="{Binding Source={x:Reference videoPlayer}, Path=Position, StringFormat='{0:mm\\:ss}'}" VerticalOptions="Center" />
+            <Slider Minimum="0" Maximum="{Binding Source={x:Reference videoPlayer}, Path=Duration.TotalSeconds}" Value="{Binding Source={x:Reference videoPlayer}, Path=Position.TotalSeconds}" WidthRequest="200" />
+            <Label Text="{Binding Source={x:Reference videoPlayer}, Path=Duration, StringFormat='{0:mm\\:ss}'}" VerticalOptions="Center" />
         </HorizontalStackLayout>
 
         <!-- Subtitles placeholder -->
         <VerticalStackLayout Grid.Row="2" Padding="10">
-            <Label Text="{Binding VideoPlayer.PrimarySubtitleText}" TextColor="White" HorizontalOptions="Center" />
-            <Label Text="{Binding VideoPlayer.SecondarySubtitleText}" TextColor="Gray" HorizontalOptions="Center" />
+            <Label Text="{Binding Source={x:Reference videoPlayer}, Path=PrimarySubtitleText}" TextColor="White" HorizontalOptions="Center" />
+            <Label Text="{Binding Source={x:Reference videoPlayer}, Path=SecondarySubtitleText}" TextColor="Gray" HorizontalOptions="Center" />
         </VerticalStackLayout>
     </Grid>
 </ContentPage>

@@ -42,12 +42,22 @@ public partial class MainPage : ContentPage
 
             if (result != null)
             {
+                System.Diagnostics.Debug.WriteLine($"Video selected: {result.FullPath}");
                 VideoUrl = result.FullPath;
-                await DisplayAlert("Video Selected", $"Selected: {result.FileName}", "OK");
+                
+                // Explicitly set the VideoUrl on the MediaViewer as well
+                videoPlayer.VideoUrl = result.FullPath;
+                
+                await DisplayAlert("Video Selected", $"Selected: {result.FileName}\nPath: {result.FullPath}", "OK");
+            }
+            else
+            {
+                System.Diagnostics.Debug.WriteLine("No video selected");
             }
         }
         catch (Exception ex)
         {
+            System.Diagnostics.Debug.WriteLine($"Error picking video: {ex.Message}");
             await DisplayAlert("Error", $"Failed to pick video: {ex.Message}", "OK");
         }
     }
@@ -56,17 +66,23 @@ public partial class MainPage : ContentPage
     {
         try
         {
+            System.Diagnostics.Debug.WriteLine($"Play button clicked. VideoUrl: {VideoUrl}");
+            
             if (string.IsNullOrEmpty(VideoUrl))
             {
                 DisplayAlert("No Video", "Please select a video file first", "OK");
                 return;
             }
 
+            System.Diagnostics.Debug.WriteLine("Calling videoPlayer.Play()");
             videoPlayer.Play();
             _isPlaying = true;
+            
+            System.Diagnostics.Debug.WriteLine("Play method called successfully");
         }
         catch (Exception ex)
         {
+            System.Diagnostics.Debug.WriteLine($"Error in OnPlayClicked: {ex.Message}");
             DisplayAlert("Playback Error", $"Failed to play video: {ex.Message}", "OK");
         }
     }

@@ -11,6 +11,7 @@ using FFMpegCore.Enums;
 using FFMpegCore.Arguments;
 using VidLingo.Classes;
 using System.Runtime.CompilerServices;
+using System.Drawing;
 
 namespace VidLingo.Controls
 {
@@ -120,7 +121,78 @@ namespace VidLingo.Controls
             CurrentState = PlaybackState.Playing;
             PlaybackStarted?.Invoke(this, EventArgs.Empty);
 
-            await StartPlaybackAsync(_currentVideoPath, _playbackCts.Token, _currentPosition);
+            await StartOptimizedPlaybackAsync(_currentVideoPath, _playbackCts.Token, _currentPosition);
+        }
+
+        private async Task StartOptimizedPlaybackAsync(string videoPath, CancellationToken token, TimeSpan startPosition)
+        {
+            if (string.IsNullOrEmpty(videoPath) || _mediaAnalysis == null) return;
+
+            // کاهش شدید frame rate برای smooth playback - فقط 5 فریم در ثانیه
+            var targetFrameRate = 5;
+            var frameInterval = TimeSpan.FromSeconds(1.0 / targetFrameRate);
+            var currentTime = startPosition;
+
+            Debug.WriteLine($"Starting optimized playback at {targetFrameRate} FPS");
+
+            while (!token.IsCancellationRequested && currentTime < _totalDuration)
+            {
+                try
+                {
+                    // نمایش فریم فعلی با resolution کم
+                    await UpdateOptimizedFrameAsync(currentTime);
+
+                    _currentPosition = currentTime;
+                    PositionUpdated?.Invoke(this, _currentPosition);
+
+                    await Task.Delay(frameInterval, token);
+                    currentTime = currentTime.Add(frameInterval);
+                }
+                catch (OperationCanceledException)
+                {
+                    Debug.WriteLine("Playback cancelled.");
+                    break;
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Playback error: {ex.Message}");
+                    ErrorOccurred?.Invoke(this, $"Playback error: {ex.Message}");
+                    Stop();
+                    break;
+                }
+            }
+
+            if (currentTime >= _totalDuration)
+            {
+                PlaybackEnded?.Invoke(this, EventArgs.Empty);
+                Stop();
+            }
+        }
+
+        private async Task UpdateOptimizedFrameAsync(TimeSpan position)
+        {
+            if (string.IsNullOrEmpty(_currentVideoPath)) return;
+
+            try
+            {
+                var tempOutputPath = Path.Combine(Path.GetTempPath(), $"ffmpeg_opt_{position.Ticks}.jpg");
+
+                // استفاده از JPEG به جای PNG برای سرعت بیشتر و فایل کوچک‌تر
+                // Resolution کم برای سرعت بیشتر: 320x240
+                await FFMpeg.SnapshotAsync(_currentVideoPath, tempOutputPath, new System.Drawing.Size(320, 240), position);
+                await DisplayFrameAsync(tempOutputPath);
+
+                // پاک کردن فایل موقت
+                if (File.Exists(tempOutputPath))
+                {
+                    File.Delete(tempOutputPath);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Error updating optimized frame: {ex.Message}");
+                // نادیده گرفتن خطا و ادامه پخش
+            }
         }
 
         public void Pause()
@@ -161,7 +233,7 @@ namespace VidLingo.Controls
             }
             else
             {
-                await UpdateFrameAtPositionAsync(position);
+                await UpdateOptimizedFrameAsync(position);
             }
         }
 
@@ -199,7 +271,7 @@ namespace VidLingo.Controls
                 Debug.WriteLine($"Video resolution: {_mediaAnalysis.PrimaryVideoStream?.Width}x{_mediaAnalysis.PrimaryVideoStream?.Height}");
 
                 // Display first frame
-                await UpdateFrameAtPositionAsync(TimeSpan.Zero);
+                await UpdateOptimizedFrameAsync(TimeSpan.Zero);
             }
             catch (Exception ex)
             {
@@ -208,70 +280,6 @@ namespace VidLingo.Controls
                 Debug.WriteLine($"Stack trace: {ex.StackTrace}");
                 ErrorOccurred?.Invoke(this, errorMsg);
                 CurrentState = PlaybackState.Error;
-            }
-        }
-
-        private async Task StartPlaybackAsync(string videoPath, CancellationToken token, TimeSpan startPosition)
-        {
-            if (string.IsNullOrEmpty(videoPath) || _mediaAnalysis == null) return;
-
-            var frameRate = _mediaAnalysis.PrimaryVideoStream?.FrameRate ?? 30;
-            var frameInterval = TimeSpan.FromSeconds(1.0 / frameRate);
-            var currentTime = startPosition;
-
-            while (!token.IsCancellationRequested && currentTime < _totalDuration)
-            {
-                try
-                {
-                    await UpdateFrameAtPositionAsync(currentTime);
-
-                    _currentPosition = currentTime;
-                    PositionUpdated?.Invoke(this, _currentPosition);
-
-                    await Task.Delay(frameInterval, token);
-                    currentTime = currentTime.Add(frameInterval);
-                }
-                catch (OperationCanceledException)
-                {
-                    Debug.WriteLine("Playback cancelled.");
-                    break;
-                }
-                catch (Exception ex)
-                {
-                    ErrorOccurred?.Invoke(this, $"Playback error: {ex.Message}");
-                    Stop();
-                    break;
-                }
-            }
-
-            if (currentTime >= _totalDuration)
-            {
-                PlaybackEnded?.Invoke(this, EventArgs.Empty);
-                Stop();
-            }
-        }
-
-        private async Task UpdateFrameAtPositionAsync(TimeSpan position)
-        {
-            if (string.IsNullOrEmpty(_currentVideoPath)) return;
-
-            try
-            {
-                var tempOutputPath = Path.Combine(Path.GetTempPath(), $"ffmpeg_frame_{Guid.NewGuid()}.png");
-
-                await FFMpeg.SnapshotAsync(_currentVideoPath, tempOutputPath, null, position);
-                await DisplayFrameAsync(tempOutputPath);
-
-                // پاک کردن فایل موقت
-                if (File.Exists(tempOutputPath))
-                {
-                    File.Delete(tempOutputPath);
-                }
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Error updating frame: {ex.Message}");
-                ErrorOccurred?.Invoke(this, $"Error updating frame: {ex.Message}");
             }
         }
 
