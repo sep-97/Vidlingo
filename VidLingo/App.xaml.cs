@@ -1,5 +1,4 @@
-﻿using LibVLCSharp.Shared;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 
 namespace VidLingo
 {

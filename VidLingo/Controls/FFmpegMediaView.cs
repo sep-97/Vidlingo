@@ -10,6 +10,7 @@ using FFMpegCore;
 using FFMpegCore.Enums;
 using FFMpegCore.Arguments;
 using VidLingo.Classes;
+using System.Runtime.CompilerServices;
 
 namespace VidLingo.Controls
 {
@@ -297,7 +298,7 @@ namespace VidLingo.Controls
             });
         }
 
-        protected override void OnPropertyChanged(string propertyName = null)
+        protected override void OnPropertyChanged([CallerMemberName] string? propertyName = null)
         {
             base.OnPropertyChanged(propertyName);
         }

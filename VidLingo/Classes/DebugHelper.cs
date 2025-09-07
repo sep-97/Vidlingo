@@ -10,7 +10,7 @@ namespace VidLingo.Classes
             Console.WriteLine($"[INFO] {DateTime.Now:HH:mm:ss.fff} - {message}");
         }
 
-        public static void LogError(string message, Exception ex = null)
+        public static void LogError(string message, Exception? ex = null)
         {
             Debug.WriteLine($"[ERROR] {DateTime.Now:HH:mm:ss.fff} - {message}");
             Console.WriteLine($"[ERROR] {DateTime.Now:HH:mm:ss.fff} - {message}");
