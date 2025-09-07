@@ -1,13 +1,13 @@
-# 🔬 تحلیل فنی پروژه VidLingo
+# 🔬 VidLingo Technical Analysis
 
-## 📊 آمار کلی پروژه
-- **زبان اصلی**: C# (.NET 9)
+## 📊 Project Statistics
+- **Main Language**: C# (.NET 9)
 - **Framework**: .NET MAUI
-- **تعداد فایل‌ها**: ~30 فایل
-- **خطوط کد**: ~1500+ خط (تقریبی)
-- **پلتفرم هدف**: Windows (قابل گسترش)
+- **File Count**: ~30 files
+- **Lines of Code**: ~1500+ lines (approximate)
+- **Target Platform**: Windows (expandable)
 
-## 🏗️ معماری پروژه
+## 🏗️ Project Architecture
 
 ### Layer Architecture:
 ```
@@ -24,7 +24,7 @@
 └─────────────────────────────────────┘
 ```
 
-### کلاس‌های کلیدی:
+### Key Classes:
 
 #### 🎬 Video Engine
 ```csharp
@@ -57,21 +57,21 @@ Translator
 
 ### FFmpeg Integration:
 ```csharp
-// تنظیم مسیر FFmpeg
+// Configure FFmpeg path
 var ffmpegPath = Path.Combine(AppContext.BaseDirectory, "FFmpeg", "ffmpeg.exe");
 GlobalFFOptions.Configure(options => options.BinaryFolder = ...);
 
-// استخراج فریم
+// Extract frame
 await FFMpeg.SnapshotAsync(videoPath, tempOutputPath, null, position);
 ```
 
 ### Translation Flow:
 ```csharp
-// ساخت درخواست HTTP
+// Build HTTP request
 string postData = $"q={Uri.EscapeDataString(text)}&source=auto&target={targetLang}";
 HttpWebRequest request = (HttpWebRequest)WebRequest.Create("http://localhost:5000/translate");
 
-// پردازش پاسخ
+// Process response
 var result = JsonConvert.DeserializeObject<TranslationResponse>(jsonResponse);
 ```
 
@@ -87,20 +87,20 @@ if (line.Contains("-->"))
 
 ## ⚡ Performance Analysis
 
-### نقاط قوت:
+### Strengths:
 - ✅ Async/Await pattern
 - ✅ Cancellation Token support
 - ✅ Memory disposal (using statements)
 - ✅ Event-driven architecture
 
-### نقاط ضعف:
+### Weaknesses:
 - ❌ Frame-by-frame rendering (CPU intensive)
 - ❌ No hardware acceleration
 - ❌ Synchronous subtitle parsing
 - ❌ Missing frame caching
 - ❌ UI thread blocking potential
 
-### بهینه‌سازی‌های پیشنهادی:
+### Recommended Optimizations:
 ```csharp
 // 1. Hardware acceleration
 MediaFoundation/DirectX integration
@@ -115,17 +115,17 @@ Task.Run(() => ProcessSubtitles());
 IAsyncEnumerable<VideoFrame> GetFramesAsync();
 ```
 
-## 🐛 مشکلات احتمالی
+## 🐛 Potential Issues
 
-### مشکلات شناخته شده:
+### Known Issues:
 1. **MainPage Constructor**: `InitializeComponent()` commented out
-2. **Memory Leaks**: Temp files احتمال پاک نشدن
+2. **Memory Leaks**: Temp files potential not cleaned up
 3. **Thread Safety**: UI updates from background threads
-4. **Error Propagation**: Exception handling ناکافی
+4. **Error Propagation**: Insufficient exception handling
 
-### مشکلات بالقوه:
+### Potential Issues:
 ```csharp
-// 1. Race Condition در playback
+// 1. Race Condition in playback
 if (_isPlayingInternal) return; // Not thread-safe
 
 // 2. Resource Disposal
@@ -137,7 +137,7 @@ var tempOutputPath = Path.GetTempPath() + guid; // May not be cleaned
 
 ## 🔒 Security Considerations
 
-### نکات امنیتی:
+### Security Notes:
 - ✅ Local translation API (no data sent to cloud)
 - ✅ File path validation needed
 - ❌ No input sanitization for translation
@@ -146,14 +146,14 @@ var tempOutputPath = Path.GetTempPath() + guid; // May not be cleaned
 
 ## 📈 Scalability Assessment
 
-### محدودیت‌های فعلی:
+### Current Limitations:
 - Single video instance
 - Windows-only deployment
 - Local-only translation service
 - No user management
 - No cloud storage
 
-### قابلیت گسترش:
+### Expansion Potential:
 ```csharp
 // Multi-platform potential
 #if ANDROID
@@ -167,19 +167,19 @@ var tempOutputPath = Path.GetTempPath() + guid; // May not be cleaned
 
 ## 🚀 Recommendations
 
-### کوتاه مدت:
-1. Fix `InitializeComponent()` در MainPage
+### Short Term:
+1. Fix `InitializeComponent()` in MainPage
 2. Add proper error handling
 3. Implement frame caching
 4. Add loading indicators
 
-### میان مدت:
+### Medium Term:
 1. Hardware acceleration support
 2. Multi-format subtitle support
 3. Better memory management
 4. Unit testing
 
-### بلند مدت:
+### Long Term:
 1. Cross-platform deployment
 2. Cloud translation services
 3. User account management
@@ -188,13 +188,13 @@ var tempOutputPath = Path.GetTempPath() + guid; // May not be cleaned
 ## 📋 Code Quality Score
 
 ```
-معماری:        ⭐⭐⭐⭐⚪ (4/5)
-Performance:    ⭐⭐⚪⚪⚪ (2/5)
-Maintainability: ⭐⭐⭐⚪⚪ (3/5)
-Security:       ⭐⭐⭐⚪⚪ (3/5)
-Scalability:    ⭐⭐⚪⚪⚪ (2/5)
+Architecture:        ⭐⭐⭐⭐⚪ (4/5)
+Performance:         ⭐⭐⚪⚪⚪ (2/5)
+Maintainability:     ⭐⭐⭐⚪⚪ (3/5)
+Security:            ⭐⭐⭐⚪⚪ (3/5)
+Scalability:         ⭐⭐⚪⚪⚪ (2/5)
 
-Overall:        ⭐⭐⭐⚪⚪ (3/5)
+Overall:             ⭐⭐⭐⚪⚪ (3/5)
 ```
 
-پروژه دارای معماری خوب و ایده جالبی است، اما نیاز به بهینه‌سازی performance و حل مشکلات فنی دارد.
+The project has good architecture and an interesting idea, but needs performance optimization and technical issue resolution.

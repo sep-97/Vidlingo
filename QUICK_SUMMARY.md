@@ -1,48 +1,48 @@
-# 🎯 VidLingo - خلاصه کلیدی
+# 🎯 VidLingo - Quick Summary
 
-## چیست؟
-ویدیو پلیر هوشمند برای یادگیری زبان با قابلیت ترجمه زیرنویس
+## What is it?
+Smart video player for language learning with subtitle translation capability
 
-## چطور کار می‌کند؟
+## How does it work?
 
-### ⚡ Flow اصلی:
+### ⚡ Main Flow:
 ```
-انتخاب ویدیو → FFmpeg پخش → نمایش زیرنویس → کلیک روی کلمه → API ترجمه → نمایش معنی
-```
-
-### 🔧 Stack فنی:
-- **.NET 9 MAUI** - Framework اصلی
-- **FFMpegCore** - پخش ویدیو
-- **LibreTranslate** - سرویس ترجمه (Docker)
-- **SQLite** - ذخیره ترجمه‌ها
-- **Windows** - پلتفرم هدف
-
-### 📁 فایل‌های کلیدی:
-```
-📄 FFmpegMediaView.cs     → قلب پخش ویدیو
-📄 MediaViewer.cs         → Wrapper کنترل ویدیو
-📄 Translator.cs          → موتور ترجمه
-📄 MainPage.xaml          → رابط کاربری
-📄 MauiProgram.cs         → تنظیمات اصلی
+Select Video → FFmpeg Playback → Display Subtitles → Click on Word → Translation API → Show Meaning
 ```
 
-### ⚙️ چالش‌های فعلی:
-1. **Performance** - پخش فریم به فریم کند
-2. **UI Freeze** - احتمال قفل شدن رابط
-3. **Windows Only** - فقط ویندوز
-4. **FFmpeg Dependencies** - نیاز به binaries
+### 🔧 Tech Stack:
+- **.NET 9 MAUI** - Main framework
+- **FFMpegCore** - Video playback
+- **LibreTranslate** - Translation service (Docker)
+- **SQLite** - Store translations
+- **Windows** - Target platform
 
-### 🚀 راه‌اندازی:
+### 📁 Key Files:
+```
+📄 FFmpegMediaView.cs     → Video playback engine
+📄 MediaViewer.cs         → Video control wrapper
+📄 Translator.cs          → Translation engine
+📄 MainPage.xaml          → User interface
+📄 MauiProgram.cs         → Main configuration
+```
+
+### ⚙️ Current Challenges:
+1. **Performance** - Frame-by-frame playback is slow
+2. **UI Freeze** - Potential interface freezing
+3. **Windows Only** - Only Windows platform
+4. **FFmpeg Dependencies** - Requires binaries
+
+### 🚀 Setup:
 ```bash
 # 1. LibreTranslate
 docker run -p 5000:5000 libretranslate/libretranslate
 
 # 2. FFmpeg files
-# کپی ffmpeg.exe و ffprobe.exe در پوشه FFmpeg/
+# Copy ffmpeg.exe and ffprobe.exe to FFmpeg/ folder
 
 # 3. Build
 dotnet build
 ```
 
-### 💡 نکته مهم:
-InitializeComponent() در MainPage.xaml.cs کامنت شده - باید فعال شود!
+### 💡 Important Note:
+InitializeComponent() in MainPage.xaml.cs is commented out - needs to be activated!
