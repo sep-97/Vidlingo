@@ -1,0 +1,39 @@
+using Microsoft.Maui.Handlers;
+using Microsoft.UI.Xaml.Controls;
+using VidLingo.Controls;
+using WinUIGrid = Microsoft.UI.Xaml.Controls.Grid;
+
+namespace VidLingo.Handlers
+{
+    public class ModernVideoPlayerHandler : ViewHandler<ModernVideoPlayer, WinUIGrid>
+    {
+        protected override WinUIGrid CreatePlatformView()
+        {
+            // ایجاد یک Grid ساده - کامپوننت اصلی در VirtualView هست
+            var grid = new WinUIGrid();
+            return grid;
+        }
+
+        protected override void ConnectHandler(WinUIGrid platformView)
+        {
+            base.ConnectHandler(platformView);
+            
+            // MediaElement خودش platform-native هست، نیازی به handler خاص نداره
+            if (VirtualView?.Content is View content)
+            {
+                // اضافه کردن content به platform view
+                var contentHandler = content.ToHandler(MauiContext);
+                if (contentHandler?.PlatformView is Microsoft.UI.Xaml.FrameworkElement element)
+                {
+                    platformView.Children.Add(element);
+                }
+            }
+        }
+
+        protected override void DisconnectHandler(WinUIGrid platformView)
+        {
+            platformView?.Children.Clear();
+            base.DisconnectHandler(platformView);
+        }
+    }
+}

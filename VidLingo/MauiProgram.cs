@@ -17,17 +17,20 @@ public static class MauiProgram
         builder
             .UseMauiApp<App>()
             .UseMauiCommunityToolkit()
+            .UseMauiCommunityToolkitMediaElement()
             .ConfigureFonts(fonts =>
             {
                 fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
             });
 
-        // Register custom handlers
         builder.ConfigureMauiHandlers(handlers =>
         {
 #if WINDOWS
-            handlers.AddHandler(typeof(FFmpegMediaView), typeof(FFmpegMediaViewHandler));
-            handlers.AddHandler(typeof(MediaViewer), typeof(MediaViewerHandler));
+            // اضافه کردن handler برای کنترل بهینه شده
+            handlers.AddHandler(typeof(HighPerformanceVideoPlayer), typeof(HighPerformanceVideoPlayerHandler));
+            // فعلاً کامنت کردیم - handlers.AddHandler(typeof(ModernVideoPlayer), typeof(ModernVideoPlayerHandler));
+            // فعلاً کامنت کردیم - handlers.AddHandler(typeof(FFmpegMediaView), typeof(FFmpegMediaViewHandler));
+            // فعلاً کامنت کردیم - handlers.AddHandler(typeof(MediaViewer), typeof(MediaViewerHandler));
 #endif
         });
   
@@ -39,6 +42,7 @@ public static class MauiProgram
                 throw new PlatformNotSupportedException();
             #endif
         });
+        
         return builder.Build();
     }
 }

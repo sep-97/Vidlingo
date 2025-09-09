@@ -1,6 +1,7 @@
 ﻿using Microsoft.Maui.Controls;
 using System;
 using System.Collections.Generic;
+using VidLingo.Classes;
 
 namespace VidLingo;
 
@@ -19,98 +20,87 @@ public partial class MainPage : ContentPage
         set => SetValue(VideoUrlProperty, value);
     }
 
-    private bool _isPlaying = false;
-
     public MainPage()
     {
         InitializeComponent();
         BindingContext = this;
+        
+        // Event handlers for high performance player
+        highPerfVideoPlayer.VideoLoaded += OnVideoLoaded;
+        highPerfVideoPlayer.ErrorOccurred += OnVideoError;
+        highPerfVideoPlayer.PlaybackStarted += OnPlaybackStarted;
+        highPerfVideoPlayer.PlaybackPaused += OnPlaybackPaused;
+        highPerfVideoPlayer.PlaybackStopped += OnPlaybackStopped;
+        
+        DebugHelper.LogVideoInfo("MainPage initialized with HighPerformanceVideoPlayer");
     }
 
-    private async void OnPickVideoClicked(object sender, EventArgs e)
+    private void OnVideoLoaded(object? sender, EventArgs e)
+    {
+        statusLabel.Text = "ویدیو با موفقیت بارگذاری شد";
+        DebugHelper.LogVideoInfo("Video loaded successfully in HighPerformanceVideoPlayer");
+    }
+
+    private void OnVideoError(object? sender, string error)
+    {
+        statusLabel.Text = $"خطا: {error}";
+        DebugHelper.LogError($"Video error: {error}");
+    }
+
+    private void OnPlaybackStarted(object? sender, EventArgs e)
+    {
+        statusLabel.Text = "پخش شروع شد";
+    }
+
+    private void OnPlaybackPaused(object? sender, EventArgs e)
+    {
+        statusLabel.Text = "پخش متوقف شد";
+    }
+
+    private void OnPlaybackStopped(object? sender, EventArgs e)
+    {
+        statusLabel.Text = "پخش خاتمه یافت";
+    }
+
+    private async void OnPickVideoClicked(object? sender, EventArgs e)
     {
         try
         {
             var result = await FilePicker.PickAsync(new PickOptions
             {
-                PickerTitle = "Select a video file",
+                PickerTitle = "انتخاب فایل ویدیو",
                 FileTypes = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
                 {
-                    { DevicePlatform.WinUI, new[] { ".mp4", ".avi", ".mkv", ".mov", ".wmv", ".flv", ".webm" } }
+                    { DevicePlatform.WinUI, new[] { ".mp4", ".avi", ".mkv", ".mov", ".wmv", ".flv", ".webm", ".m4v", ".3gp", ".ogv" } }
                 })
             });
 
             if (result != null)
             {
-                System.Diagnostics.Debug.WriteLine($"Video selected: {result.FullPath}");
+                DebugHelper.LogVideoInfo($"Video selected: {result.FullPath}");
                 VideoUrl = result.FullPath;
                 
-                // Explicitly set the VideoUrl on the MediaViewer as well
-                videoPlayer.VideoUrl = result.FullPath;
+                // تشخیص کدک و نمایش اطلاعات
+                var codec = CodecManager.DetectVideoCodec(result.FullPath);
+                var codecDescription = CodecManager.GetCodecDescription(codec);
                 
-                await DisplayAlert("Video Selected", $"Selected: {result.FileName}\nPath: {result.FullPath}", "OK");
+                // Set video source
+                highPerfVideoPlayer.VideoSource = result.FullPath;
+                statusLabel.Text = $"ویدیو بارگذاری شد: {result.FileName} - کدک: {codecDescription}";
+                DebugHelper.LogVideoInfo($"HighPerformanceVideoPlayer VideoSource set to: {result.FullPath}");
+                
+                await DisplayAlert("ویدیو انتخاب شد", $"فایل: {result.FileName}\nکدک: {codecDescription}", "تایید");
             }
             else
             {
-                System.Diagnostics.Debug.WriteLine("No video selected");
+                DebugHelper.LogWarning("No video selected");
+                statusLabel.Text = "هیچ ویدیویی انتخاب نشد";
             }
         }
         catch (Exception ex)
         {
-            System.Diagnostics.Debug.WriteLine($"Error picking video: {ex.Message}");
-            await DisplayAlert("Error", $"Failed to pick video: {ex.Message}", "OK");
+            DebugHelper.LogError($"Error picking video: {ex.Message}", ex);
+            await DisplayAlert("خطا", $"خطا در انتخاب ویدیو: {ex.Message}", "تایید");
         }
     }
-
-    private void OnPlayClicked(object sender, EventArgs e)
-    {
-        try
-        {
-            System.Diagnostics.Debug.WriteLine($"Play button clicked. VideoUrl: {VideoUrl}");
-            
-            if (string.IsNullOrEmpty(VideoUrl))
-            {
-                DisplayAlert("No Video", "Please select a video file first", "OK");
-                return;
-            }
-
-            System.Diagnostics.Debug.WriteLine("Calling videoPlayer.Play()");
-            videoPlayer.Play();
-            _isPlaying = true;
-            
-            System.Diagnostics.Debug.WriteLine("Play method called successfully");
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Error in OnPlayClicked: {ex.Message}");
-            DisplayAlert("Playback Error", $"Failed to play video: {ex.Message}", "OK");
-        }
-    }
-
-    private void OnPauseClicked(object sender, EventArgs e)
-    {
-        try
-        {
-            videoPlayer.Pause();
-            _isPlaying = false;
-        }
-        catch (Exception ex)
-        {
-            DisplayAlert("Pause Error", $"Failed to pause video: {ex.Message}", "OK");
-        }
-    }
-
-    private void OnStopClicked(object sender, EventArgs e)
-    {
-        try
-        {
-            videoPlayer.Stop();
-            _isPlaying = false;
-        }
-        catch (Exception ex)
-        {
-            DisplayAlert("Stop Error", $"Failed to stop video: {ex.Message}", "OK");
-        }
-    }
-
 }

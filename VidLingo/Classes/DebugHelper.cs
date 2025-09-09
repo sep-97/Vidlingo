@@ -28,6 +28,12 @@ namespace VidLingo.Classes
             Console.WriteLine($"[WARNING] {DateTime.Now:HH:mm:ss.fff} - {message}");
         }
 
+        public static void LogVideoInfo(string message)
+        {
+            Debug.WriteLine($"[VIDEO] {DateTime.Now:HH:mm:ss.fff} - {message}");
+            Console.WriteLine($"[VIDEO] {DateTime.Now:HH:mm:ss.fff} - {message}");
+        }
+
         public static void LogFFmpegPath()
         {
             var baseDir = AppContext.BaseDirectory;

@@ -72,6 +72,7 @@ namespace VidLingo.Controls
         {
             if (bindable is FFmpegMediaView player)
             {
+                DebugHelper.LogVideoInfo($"Source changed from '{oldValue}' to '{newValue}'");
                 player._currentVideoPath = newValue as string;
                 _ = player.InitializeVideoAsync(player._currentVideoPath);
             }
@@ -113,9 +114,13 @@ namespace VidLingo.Controls
         // متدهای کنترل پخش
         public async void Play()
         {
-            if (_isPlayingInternal) return;
+            if (_isPlayingInternal) 
+            {
+                DebugHelper.LogWarning("Play requested but already playing");
+                return;
+            }
 
-            Debug.WriteLine("FFmpegMediaView: Play requested.");
+            DebugHelper.LogVideoInfo("FFmpegMediaView: Play requested.");
             _playbackCts = new CancellationTokenSource();
             _isPlayingInternal = true;
             CurrentState = PlaybackState.Playing;
@@ -128,8 +133,8 @@ namespace VidLingo.Controls
         {
             if (string.IsNullOrEmpty(videoPath) || _mediaAnalysis == null) return;
 
-            // کاهش شدید frame rate برای smooth playback - فقط 5 فریم در ثانیه
-            var targetFrameRate = 5;
+            // افزایش frame rate برای smooth playback - 15 فریم در ثانیه
+            var targetFrameRate = 15;
             var frameInterval = TimeSpan.FromSeconds(1.0 / targetFrameRate);
             var currentTime = startPosition;
 
@@ -178,8 +183,8 @@ namespace VidLingo.Controls
                 var tempOutputPath = Path.Combine(Path.GetTempPath(), $"ffmpeg_opt_{position.Ticks}.jpg");
 
                 // استفاده از JPEG به جای PNG برای سرعت بیشتر و فایل کوچک‌تر
-                // Resolution کم برای سرعت بیشتر: 320x240
-                await FFMpeg.SnapshotAsync(_currentVideoPath, tempOutputPath, new System.Drawing.Size(320, 240), position);
+                // Resolution متوسط برای کیفیت و سرعت بهتر: 640x480
+                await FFMpeg.SnapshotAsync(_currentVideoPath, tempOutputPath, new System.Drawing.Size(640, 480), position);
                 await DisplayFrameAsync(tempOutputPath);
 
                 // پاک کردن فایل موقت
@@ -272,6 +277,8 @@ namespace VidLingo.Controls
 
                 // Display first frame
                 await UpdateOptimizedFrameAsync(TimeSpan.Zero);
+                
+                Debug.WriteLine("Video initialization complete");
             }
             catch (Exception ex)
             {
