@@ -1,4 +1,6 @@
 using CommunityToolkit.Maui.Views;
+using CommunityToolkit.Maui.Core.Primitives;
+using CommunityToolkit.Maui.Core;
 using System;
 using Microsoft.Maui;
 
@@ -99,12 +101,12 @@ namespace VidLingo.Controls
             }
         }
 
-        private void OnMediaFailed(object? sender, MediaFailedEventArgs e)
+        private void OnMediaFailed(object? sender, CommunityToolkit.Maui.Core.MediaFailedEventArgs e)
         {
             ErrorOccurred?.Invoke(this, e.ErrorMessage);
         }
 
-        private void OnStateChanged(object? sender, MediaStateChangedEventArgs e)
+        private void OnStateChanged(object? sender, CommunityToolkit.Maui.Core.MediaStateChangedEventArgs e)
         {
             switch (e.NewState)
             {
@@ -120,7 +122,7 @@ namespace VidLingo.Controls
             }
         }
 
-        private void OnPositionChanged(object? sender, MediaPositionChangedEventArgs e)
+        private void OnPositionChanged(object? sender, CommunityToolkit.Maui.Core.MediaPositionChangedEventArgs e)
         {
             Position = e.Position;
         }

@@ -25,7 +25,7 @@ namespace VidLingo
             // Log error using debug helper
             try
             {
-                if (Windows.Count > 0 && Windows[0].Page != null)
+                if (Windows?.Count > 0 && Windows[0]?.Page != null)
                 {
                     Windows[0].Page.Dispatcher.Dispatch(async () =>
                     {
