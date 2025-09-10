@@ -9,9 +9,11 @@ namespace VidLingo
             InitializeComponent();
             AppDomain.CurrentDomain.UnhandledException += OnUnhandledException;
             TaskScheduler.UnobservedTaskException += OnUnobservedTaskException;
+        }
 
-            // Don't initialize LibVLC here, it's done in MauiProgram.cs
-            MainPage = new AppShell();
+        protected override Window CreateWindow(IActivationState? activationState)
+        {
+            return new Window(new AppShell());
         }
 
         private void OnUnhandledException(object sender, UnhandledExceptionEventArgs e)
@@ -20,18 +22,26 @@ namespace VidLingo
             Debug.WriteLine($"Unhandled Exception: {exception.Message}");
             Debug.WriteLine($"Stack Trace: {exception.StackTrace}");
 
-            // You could add UI-based error reporting here
-            if (MainPage != null)
+            // Log error using debug helper
+            try
             {
-                MainPage.Dispatcher.Dispatch(async () =>
+                if (Windows.Count > 0 && Windows[0].Page != null)
                 {
-                    await MainPage.DisplayAlert("Application Error",
-                        $"An unhandled exception occurred: {exception.Message}", "OK");
-                });
+                    Windows[0].Page.Dispatcher.Dispatch(async () =>
+                    {
+                        await Windows[0].Page.DisplayAlert("Application Error",
+                            $"An unhandled exception occurred: {exception.Message}", "OK");
+                    });
+                }
+            }
+            catch
+            {
+                // If UI display fails, just log it
+                Debug.WriteLine("Failed to display error dialog");
             }
         }
 
-        private void OnUnobservedTaskException(object sender, UnobservedTaskExceptionEventArgs e)
+        private void OnUnobservedTaskException(object? sender, UnobservedTaskExceptionEventArgs e)
         {
             Exception exception = e.Exception;
             Debug.WriteLine($"Unobserved Task Exception: {exception.Message}");

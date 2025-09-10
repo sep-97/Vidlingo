@@ -50,18 +50,11 @@
 	</ItemGroup>
 
 	<ItemGroup>
-		<PackageReference Include="CommunityToolkit.Maui.MediaElement" Version="6.1.2" />
 		<PackageReference Include="Microsoft.Maui.Controls" Version="9.0.90" />
 		<PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
 		<PackageReference Include="CommunityToolkit.Maui" Version="8.0.1" />
 		<PackageReference Include="Microsoft.WindowsAppSDK" Version="1.7.250606001" />
-		<PackageReference Include="FFMpegCore" Version="5.1.0" />
-
-
-		<!-- FFmpeg binaries are added to the project to be copied to output folder -->
-		<Content Include="FFmpeg\**\*.*">
-			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-		</Content>
+		<PackageReference Include="CommunityToolkit.Maui.MediaElement" Version="6.1.2" />
 	</ItemGroup>
 
 	<ItemGroup>
@@ -70,18 +63,6 @@
 
 	<ItemGroup>
 	  <Content Include="Resources\Images\dotnet_bot.png" />
-	</ItemGroup>
-
-	<ItemGroup>
-	  <None Update="FFmpeg\ffmpeg.exe">
-	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-	  </None>
-	  <None Update="FFmpeg\ffplay.exe">
-	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-	  </None>
-	  <None Update="FFmpeg\ffprobe.exe">
-	    <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-	  </None>
 	</ItemGroup>
 
 	<ItemGroup>

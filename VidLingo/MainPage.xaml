@@ -6,26 +6,86 @@
              Title="VidLingo Player">
 
     <Grid RowDefinitions="*, Auto, Auto">
-        <!-- High Performance Video Player -->
-        <controls:HighPerformanceVideoPlayer x:Name="highPerfVideoPlayer" 
-                                             Grid.Row="0" 
-                                             BackgroundColor="Black" 
-                                             VideoSource="{Binding VideoUrl}"
-                                             HorizontalOptions="Fill" 
-                                             VerticalOptions="Fill" />
+        <!-- Simple Video Player -->
+        <controls:SimpleVideoPlayer x:Name="videoPlayer" 
+                                    Grid.Row="0" 
+                                    BackgroundColor="Black" 
+                                    VideoSource="{Binding VideoUrl}"
+                                    Volume="{Binding Volume}"
+                                    HorizontalOptions="Fill" 
+                                    VerticalOptions="Fill" />
 
-        <!-- Frame Display and Status Label -->
-        <Grid Grid.Row="1" BackgroundColor="#1C1C1C">
-            <Image x:Name="FrameDisplay" Aspect="AspectFit" />
-            <Label x:Name="StatusLabel" Text="Playing" HorizontalOptions="Center" VerticalOptions="Center" TextColor="White" IsVisible="false" />
+        <!-- Status and Info Display -->
+        <Grid Grid.Row="1" BackgroundColor="#1C1C1C" Padding="10">
+            <StackLayout>
+                <Label x:Name="StatusLabel" 
+                       Text="آماده برای پخش" 
+                       HorizontalOptions="Center" 
+                       VerticalOptions="Center" 
+                       TextColor="White" 
+                       FontSize="16" />
+                <Label x:Name="DurationLabel" 
+                       Text="" 
+                       HorizontalOptions="Center" 
+                       TextColor="LightGray" 
+                       FontSize="12" />
+            </StackLayout>
         </Grid>
 
         <!-- Video Controls -->
-        <Grid Grid.Row="2" BackgroundColor="Black" Padding="10">
-            <!-- Main controls -->
-            <HorizontalStackLayout Spacing="10" Padding="10" HorizontalOptions="Center">
-                <Button Text="انتخاب ویدیو" Clicked="OnPickVideoClicked" BackgroundColor="DodgerBlue" TextColor="White" />
-            </HorizontalStackLayout>
+        <Grid Grid.Row="2" BackgroundColor="Black" Padding="15">
+            <StackLayout Spacing="15">
+                <!-- File Selection -->
+                <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
+                    <Button Text="انتخاب ویدیو" 
+                            Clicked="OnPickVideoClicked" 
+                            BackgroundColor="DodgerBlue" 
+                            TextColor="White" 
+                            Padding="15,8" />
+                </HorizontalStackLayout>
+                
+                <!-- Playback Controls -->
+                <HorizontalStackLayout Spacing="15" HorizontalOptions="Center">
+                    <Button x:Name="PlayPauseButton" 
+                            Text="▶️ پخش" 
+                            Clicked="OnPlayPauseClicked" 
+                            BackgroundColor="Green" 
+                            TextColor="White" 
+                            Padding="12,8" />
+                    <Button Text="⏹️ توقف" 
+                            Clicked="OnStopClicked" 
+                            BackgroundColor="Red" 
+                            TextColor="White" 
+                            Padding="12,8" />
+                </HorizontalStackLayout>
+                
+                <!-- Volume Control -->
+                <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
+                    <Label Text="🔊" TextColor="White" VerticalOptions="Center" />
+                    <Slider x:Name="VolumeSlider" 
+                            Minimum="0" 
+                            Maximum="1" 
+                            Value="{Binding Volume}" 
+                            ValueChanged="OnVolumeChanged"
+                            WidthRequest="200" />
+                    <Label x:Name="VolumeLabel" 
+                           Text="{Binding Volume, StringFormat='{0:P0}'}" 
+                           TextColor="White" 
+                           VerticalOptions="Center" 
+                           WidthRequest="40" />
+                </HorizontalStackLayout>
+                
+                <!-- Position Control -->
+                <HorizontalStackLayout Spacing="10" HorizontalOptions="Center">
+                    <Label Text="⏱️" TextColor="White" VerticalOptions="Center" />
+                    <Slider x:Name="PositionSlider" 
+                            Minimum="0" 
+                            Maximum="1" 
+                            Value="{Binding Position}" 
+                            ValueChanged="OnPositionChanged"
+                            WidthRequest="300" />
+                </HorizontalStackLayout>
+            </StackLayout>
         </Grid>
     </Grid>
 </ContentPage>
