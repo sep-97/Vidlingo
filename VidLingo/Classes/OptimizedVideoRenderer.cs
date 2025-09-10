@@ -7,8 +7,7 @@ using System.Threading.Tasks;
 using FFMpegCore;
 using FFMpegCore.Enums;
 using FFMpegCore.Arguments;
-using Microsoft.UI.Xaml.Media.Imaging;
-using Windows.Storage.Streams;
+using Microsoft.Maui.Controls;
 
 namespace VidLingo.Classes
 {
@@ -22,16 +21,16 @@ namespace VidLingo.Classes
         private readonly int _maxBufferSize;
         private readonly object _lockObject = new object();
         
-        private CancellationTokenSource _renderCts;
-        private Task _bufferTask;
-        private IMediaAnalysis _mediaInfo;
+        private CancellationTokenSource _renderCts = null!;
+        private Task _bufferTask = null!;
+        private IMediaAnalysis _mediaInfo = null!;
         private bool _isInitialized;
         private bool _disposed;
 
         // تنظیمات عملکرد
         private readonly VideoRendererSettings _settings;
 
-        public OptimizedVideoRenderer(string videoPath, VideoRendererSettings settings = null)
+        public OptimizedVideoRenderer(string videoPath, VideoRendererSettings? settings = null)
         {
             _videoPath = videoPath ?? throw new ArgumentNullException(nameof(videoPath));
             _settings = settings ?? VideoRendererSettings.Default;
@@ -43,14 +42,29 @@ namespace VidLingo.Classes
 
         public async Task<bool> InitializeAsync()
         {
-            if (_isInitialized) return true;
+            if (_isInitialized) 
+            {
+                DebugHelper.LogInfo("OptimizedVideoRenderer already initialized");
+                return true;
+            }
 
             try
             {
-                DebugHelper.LogInfo("Initializing video renderer...");
+                DebugHelper.LogInfo($"Initializing video renderer for: {_videoPath}");
+                
+                // بررسی وجود فایل
+                if (!File.Exists(_videoPath))
+                {
+                    DebugHelper.LogError($"Video file not found: {_videoPath}");
+                    return false;
+                }
+
+                DebugHelper.LogInfo("Starting FFProbe analysis...");
                 
                 // تجزیه و تحلیل ویدیو
                 _mediaInfo = await FFProbe.AnalyseAsync(_videoPath);
+                
+                DebugHelper.LogInfo($"FFProbe analysis completed. Video streams count: {_mediaInfo?.VideoStreams?.Count ?? 0}");
                 
                 if (_mediaInfo?.VideoStreams?.Count == 0)
                 {
@@ -58,15 +72,22 @@ namespace VidLingo.Classes
                     return false;
                 }
 
-                var videoStream = _mediaInfo.PrimaryVideoStream;
+                var videoStream = _mediaInfo?.PrimaryVideoStream;
+                if (videoStream == null)
+                {
+                    DebugHelper.LogError("Primary video stream is null");
+                    return false;
+                }
+
                 DebugHelper.LogVideoInfo($"Video Analysis:");
-                DebugHelper.LogVideoInfo($"  Duration: {_mediaInfo.Duration}");
+                DebugHelper.LogVideoInfo($"  Duration: {_mediaInfo?.Duration}");
                 DebugHelper.LogVideoInfo($"  Codec: {videoStream.CodecName}");
                 DebugHelper.LogVideoInfo($"  Resolution: {videoStream.Width}x{videoStream.Height}");
                 DebugHelper.LogVideoInfo($"  Frame Rate: {videoStream.FrameRate}");
                 DebugHelper.LogVideoInfo($"  Bit Rate: {videoStream.BitRate}");
 
                 _isInitialized = true;
+                DebugHelper.LogInfo("Video renderer initialized successfully");
                 return true;
             }
             catch (Exception ex)
@@ -94,7 +115,14 @@ namespace VidLingo.Classes
 
         private async Task BufferFramesAsync(TimeSpan startPosition, CancellationToken cancellationToken)
         {
-            var frameRate = _mediaInfo.PrimaryVideoStream.FrameRate;
+            var primaryVideoStream = _mediaInfo?.PrimaryVideoStream;
+            if (primaryVideoStream == null)
+            {
+                DebugHelper.LogError("Cannot start buffering: Primary video stream is null");
+                return;
+            }
+
+            var frameRate = primaryVideoStream.FrameRate;
             var frameInterval = TimeSpan.FromSeconds(1.0 / frameRate);
             var currentPosition = startPosition;
             var tempDirectory = Path.Combine(Path.GetTempPath(), "VidLingo_Frames");
@@ -105,7 +133,7 @@ namespace VidLingo.Classes
                 if (!Directory.Exists(tempDirectory))
                     Directory.CreateDirectory(tempDirectory);
 
-                while (!cancellationToken.IsCancellationRequested && currentPosition < _mediaInfo.Duration)
+                while (!cancellationToken.IsCancellationRequested && currentPosition < (_mediaInfo?.Duration ?? TimeSpan.Zero))
                 {
                     // محدود کردن اندازه بافر
                     if (_frameBuffer.Count >= _maxBufferSize)
@@ -147,11 +175,20 @@ namespace VidLingo.Classes
 
         private async Task<VideoFrame?> ExtractOptimizedFrameAsync(TimeSpan position, string tempDirectory, CancellationToken cancellationToken)
         {
-            var frameFileName = $"frame_{position.Ticks}.jpg";
+            var frameFileName = $"frame_{position.TotalMilliseconds:0}.jpg";
             var framePath = Path.Combine(tempDirectory, frameFileName);
 
             try
             {
+                DebugHelper.LogInfo($"Extracting frame at position: {position} to {framePath}");
+                
+                // حذف فایل قبلی اگر وجود دارد
+                if (File.Exists(framePath))
+                {
+                    File.Delete(framePath);
+                    DebugHelper.LogInfo($"Deleted existing frame file: {framePath}");
+                }
+                
                 // تشخیص کدک و دریافت تنظیمات بهینه
                 var codec = CodecManager.DetectVideoCodec(_videoPath);
                 var optimizationSettings = CodecManager.GetOptimizationSettings(codec);
@@ -159,11 +196,29 @@ namespace VidLingo.Classes
                 // استفاده از FFMpeg.SnapshotAsync با اسکیل بهینه
                 var scaleSize = ParseScale(optimizationSettings.Scale);
                 
-                await FFMpeg.SnapshotAsync(_videoPath, framePath, scaleSize, position);
+                var arguments = new List<IArgument>
+                {
+                    new SeekArgument(position),
+                    new FrameOutputCountArgument(1),
+                    new VerboseArgument()
+                };
 
-                if (File.Exists(framePath))
+                var options = new SnapshotOptions
+                {
+                    Size = scaleSize
+                };
+
+                DebugHelper.LogInfo($"Using codec: {codec}, scale: {scaleSize.Width}x{scaleSize.Height}, position: {position}");
+
+                // استخراج frame با error handling بهتر
+                var result = await FFMpeg.SnapshotAsync(_videoPath, framePath, options, cancellationToken);
+                DebugHelper.LogInfo($"FFMpeg.SnapshotAsync completed for position: {position}. Success: {result}");
+
+                // بررسی موفقیت آمیز بودن استخراج
+                if (result && File.Exists(framePath) && new FileInfo(framePath).Length > 0)
                 {
                     var frameData = await File.ReadAllBytesAsync(framePath, cancellationToken);
+                    DebugHelper.LogInfo($"Successfully extracted frame: {frameData.Length} bytes");
                     return new VideoFrame
                     {
                         Position = position,
@@ -171,13 +226,81 @@ namespace VidLingo.Classes
                         FilePath = framePath
                     };
                 }
+                else
+                {
+                    DebugHelper.LogWarning($"Frame file not created or empty: {framePath}");
+                    return CreateFallbackFrame(position);
+                }
             }
             catch (Exception ex)
             {
-                DebugHelper.LogWarning($"Error extracting frame at {position}: {ex.Message}");
+                DebugHelper.LogError($"Error extracting frame at {position}: {ex.Message}", ex);
+                return CreateFallbackFrame(position);
+            }
+        }
+
+        private VideoFrame CreateFallbackFrame(TimeSpan position)
+        {
+            try
+            {
+                DebugHelper.LogInfo($"Creating fallback frame for position: {position}");
+                var fallbackImageData = CreateFallbackImage();
+                return new VideoFrame
+                {
+                    Position = position,
+                    ImageData = fallbackImageData,
+                    FilePath = null
+                };
+            }
+            catch (Exception ex)
+            {
+                DebugHelper.LogError($"Failed to create fallback frame: {ex.Message}", ex);
+                return new VideoFrame
+                {
+                    Position = position,
+                    ImageData = new byte[0],
+                    FilePath = null
+                };
+            }
+        }
+
+        private byte[] CreateFallbackImage()
+        {
+            // ایجاد یک تصویر ساده 100x100 پیکسل (BMP format)
+            var width = 100;
+            var height = 100;
+            var imageSize = width * height * 3; // RGB
+            var bmpHeader = new byte[]
+            {
+                0x42, 0x4D, // BM
+                0x36, 0x00, 0x03, 0x00, // File size (54 + imageSize)
+                0x00, 0x00, 0x00, 0x00, // Reserved
+                0x36, 0x00, 0x00, 0x00, // Data offset
+                0x28, 0x00, 0x00, 0x00, // Header size
+                0x64, 0x00, 0x00, 0x00, // Width
+                0x64, 0x00, 0x00, 0x00, // Height
+                0x01, 0x00, // Planes
+                0x18, 0x00, // Bits per pixel
+                0x00, 0x00, 0x00, 0x00, // Compression
+                0x00, 0x00, 0x03, 0x00, // Image size
+                0x13, 0x0B, 0x00, 0x00, // X pixels per meter
+                0x13, 0x0B, 0x00, 0x00, // Y pixels per meter
+                0x00, 0x00, 0x00, 0x00, // Colors used
+                0x00, 0x00, 0x00, 0x00  // Colors important
+            };
+
+            var imageData = new byte[54 + imageSize];
+            Array.Copy(bmpHeader, 0, imageData, 0, 54);
+            
+            // پر کردن با رنگ خاکستری
+            for (int i = 54; i < imageData.Length; i += 3)
+            {
+                imageData[i] = 128;     // B
+                imageData[i + 1] = 128; // G
+                imageData[i + 2] = 128; // R
             }
 
-            return null;
+            return imageData;
         }
 
         private System.Drawing.Size ParseScale(string scale)
@@ -223,7 +346,7 @@ namespace VidLingo.Classes
             }
         }
 
-        public async Task<BitmapImage?> GetFrameAsync(TimeSpan targetPosition, CancellationToken cancellationToken = default)
+        public Task<ImageSource?> GetFrameAsync(TimeSpan targetPosition, CancellationToken cancellationToken = default)
         {
             VideoFrame? closestFrame = null;
             var minTimeDiff = TimeSpan.MaxValue;
@@ -248,15 +371,13 @@ namespace VidLingo.Classes
             {
                 try
                 {
-                    var bitmapImage = new BitmapImage();
-                    using var stream = new MemoryStream(closestFrame.ImageData);
-                    using var randomAccessStream = stream.AsRandomAccessStream();
-                    await bitmapImage.SetSourceAsync(randomAccessStream);
-                    return bitmapImage;
+                    var stream = new MemoryStream(closestFrame.ImageData);
+                    var imageSource = ImageSource.FromStream(() => stream);
+                    return Task.FromResult<ImageSource?>(imageSource);
                 }
                 catch (Exception ex)
                 {
-                    DebugHelper.LogError($"Error creating BitmapImage: {ex.Message}", ex);
+                    DebugHelper.LogError($"Error creating ImageSource: {ex.Message}", ex);
                 }
                 finally
                 {
@@ -264,7 +385,7 @@ namespace VidLingo.Classes
                 }
             }
 
-            return null;
+            return Task.FromResult<ImageSource?>(null);
         }
 
         public void Stop()

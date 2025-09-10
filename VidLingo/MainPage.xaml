@@ -14,28 +14,18 @@
                                              HorizontalOptions="Fill" 
                                              VerticalOptions="Fill" />
 
-        <!-- Modern Video Player with MediaElement (Alternative) -->
-        <!--<controls:ModernVideoPlayer x:Name="videoPlayer" 
-                                    Grid.Row="0" 
-                                    BackgroundColor="Black" 
-                                    VideoSource="{Binding VideoUrl}"
-                                    HorizontalOptions="Fill" 
-                                    VerticalOptions="Fill"
-                                    IsVisible="False" />-->
+        <!-- Frame Display and Status Label -->
+        <Grid Grid.Row="1" BackgroundColor="#1C1C1C">
+            <Image x:Name="FrameDisplay" Aspect="AspectFit" />
+            <Label x:Name="StatusLabel" Text="Playing" HorizontalOptions="Center" VerticalOptions="Center" TextColor="White" IsVisible="false" />
+        </Grid>
 
-        <!-- Player Selection -->
-        <!--<HorizontalStackLayout Grid.Row="1" Spacing="10" Padding="10" HorizontalOptions="Center">
-            <Button x:Name="togglePlayerButton" Text="استفاده از MediaElement" Clicked="OnTogglePlayerClicked" BackgroundColor="Orange" TextColor="White" />
-        </HorizontalStackLayout>-->
-
-        <!-- Main controls -->
-        <HorizontalStackLayout Grid.Row="1" Spacing="10" Padding="10" HorizontalOptions="Center">
-            <Button Text="انتخاب ویدیو" Clicked="OnPickVideoClicked" BackgroundColor="DodgerBlue" TextColor="White" />
-        </HorizontalStackLayout>
-
-        <!-- Status -->
-        <VerticalStackLayout Grid.Row="2" Padding="10">
-            <Label x:Name="statusLabel" Text="Ready - High Performance Player Active" TextColor="White" HorizontalOptions="Center" />
-        </VerticalStackLayout>
+        <!-- Video Controls -->
+        <Grid Grid.Row="2" BackgroundColor="Black" Padding="10">
+            <!-- Main controls -->
+            <HorizontalStackLayout Spacing="10" Padding="10" HorizontalOptions="Center">
+                <Button Text="انتخاب ویدیو" Clicked="OnPickVideoClicked" BackgroundColor="DodgerBlue" TextColor="White" />
+            </HorizontalStackLayout>
+        </Grid>
     </Grid>
 </ContentPage>

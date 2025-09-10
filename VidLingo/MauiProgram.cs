@@ -2,6 +2,7 @@
 using VidLingo.Services;
 using Microsoft.Extensions.Logging;
 using VidLingo.Controls;
+using FFMpegCore;
 #if WINDOWS
 using VidLingo.Handlers;
 #endif
@@ -13,6 +14,35 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
+
+        // تنظیم مسیر FFmpeg - چندین مسیر ممکن را بررسی می‌کنیم
+        var possiblePaths = new[]
+        {
+            Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "FFmpeg"),
+            Path.Combine(Directory.GetCurrentDirectory(), "FFmpeg"),
+            Path.Combine(Environment.CurrentDirectory, "FFmpeg"),
+            @"d:\VidLingo\VidLingo\FFmpeg"
+        };
+
+        string? ffmpegPath = null;
+        foreach (var path in possiblePaths)
+        {
+            if (Directory.Exists(path) && File.Exists(Path.Combine(path, "ffmpeg.exe")))
+            {
+                ffmpegPath = path;
+                break;
+            }
+        }
+
+        if (ffmpegPath != null)
+        {
+            GlobalFFOptions.Configure(new FFOptions { BinaryFolder = ffmpegPath });
+            System.Diagnostics.Debug.WriteLine($"FFmpeg path set to: {ffmpegPath}");
+        }
+        else
+        {
+            System.Diagnostics.Debug.WriteLine("Warning: FFmpeg not found in expected locations");
+        }
 
         builder
             .UseMauiApp<App>()

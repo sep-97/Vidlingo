@@ -1,5 +1,4 @@
 using Microsoft.Maui.Controls;
-using Microsoft.UI.Xaml.Media.Imaging;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
@@ -20,7 +19,7 @@ namespace VidLingo.Controls
         private Slider _positionSlider = null!;
         private Label _timeLabel = null!;
         private Label _statusLabel = null!;
-        private Microsoft.UI.Xaml.Controls.Image _imageDisplay = null!;
+        private Image _imageDisplay = null!;
         
         private CancellationTokenSource? _playbackCts;
         private bool _isPlaying = false;
@@ -81,11 +80,13 @@ namespace VidLingo.Controls
         private void InitializePlayer()
         {
             // ایجاد کنترل نمایش تصویر
-            _imageDisplay = new Microsoft.UI.Xaml.Controls.Image
+            _imageDisplay = new Image
             {
-                Stretch = Microsoft.UI.Xaml.Media.Stretch.Uniform,
-                HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Center,
-                VerticalAlignment = Microsoft.UI.Xaml.VerticalAlignment.Center
+                Aspect = Aspect.AspectFit,
+                HorizontalOptions = LayoutOptions.Fill,
+                VerticalOptions = LayoutOptions.Fill,
+                BackgroundColor = Colors.DarkGray
+                // Removed placeholder image to avoid loading issues
             };
 
             // ایجاد کنترل‌های پخش
@@ -104,12 +105,7 @@ namespace VidLingo.Controls
             };
 
             // اضافه کردن عناصر به Grid
-            var imageView = new ContentView 
-            { 
-                Content = new Label { Text = "Loading...", TextColor = Colors.White, HorizontalTextAlignment = TextAlignment.Center }
-            };
-            
-            _playerGrid.Add(imageView, 0, 0);
+            _playerGrid.Add(_imageDisplay, 0, 0);
             _playerGrid.Add(_statusLabel, 0, 1);
             _playerGrid.Add(_controlsLayout, 0, 2);
 
@@ -219,12 +215,14 @@ namespace VidLingo.Controls
                 var duration = _renderer.Duration;
                 _positionSlider.Maximum = duration.TotalSeconds;
                 UpdateTimeLabel(TimeSpan.Zero, duration);
-                UpdateStatus($"Video loaded - {_renderer.MediaInfo.PrimaryVideoStream.CodecName}");
+                
+                var codecName = _renderer.MediaInfo?.PrimaryVideoStream?.CodecName ?? "Unknown";
+                UpdateStatus($"Video loaded - {codecName}");
                 
                 VideoLoaded?.Invoke(this, EventArgs.Empty);
                 
                 DebugHelper.LogVideoInfo($"Video loaded successfully: {videoPath}");
-                DebugHelper.LogVideoInfo($"Duration: {duration}, Codec: {_renderer.MediaInfo.PrimaryVideoStream.CodecName}");
+                DebugHelper.LogVideoInfo($"Duration: {duration}, Codec: {codecName}");
             }
             catch (Exception ex)
             {
@@ -285,9 +283,9 @@ namespace VidLingo.Controls
             }
         }
 
-        public async Task PauseAsync()
+        public Task PauseAsync()
         {
-            if (!_isPlaying) return;
+            if (!_isPlaying) return Task.CompletedTask;
 
             _isPlaying = false;
             _playPauseButton.Text = "▶";
@@ -297,11 +295,12 @@ namespace VidLingo.Controls
             PlaybackPaused?.Invoke(this, EventArgs.Empty);
             
             DebugHelper.LogVideoInfo("Playback paused");
+            return Task.CompletedTask;
         }
 
-        public async Task StopAsync()
+        public Task StopAsync()
         {
-            if (!_isPlaying && _currentPosition == TimeSpan.Zero) return;
+            if (!_isPlaying && _currentPosition == TimeSpan.Zero) return Task.CompletedTask;
 
             _isPlaying = false;
             _playPauseButton.Text = "▶";
@@ -317,6 +316,7 @@ namespace VidLingo.Controls
             PlaybackStopped?.Invoke(this, EventArgs.Empty);
             
             DebugHelper.LogVideoInfo("Playback stopped");
+            return Task.CompletedTask;
         }
 
         private async Task PlaybackLoop(CancellationToken cancellationToken)
