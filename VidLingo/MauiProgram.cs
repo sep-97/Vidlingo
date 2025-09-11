@@ -1,7 +1,12 @@
 ﻿using CommunityToolkit.Maui;
 using VidLingo.Services;
 using VidLingo.Classes;
+using VidLingo.Controls;
 using Microsoft.Extensions.Logging;
+
+#if WINDOWS
+using VidLingo.Platforms.Windows;
+#endif
 
 namespace VidLingo;
 
@@ -28,7 +33,10 @@ public static class MauiProgram
 
             builder.ConfigureMauiHandlers(handlers =>
             {
-                // No custom handlers needed for MediaElement
+#if WINDOWS
+                handlers.AddHandler<LibVLCVideoPlayer, LibVLCVideoPlayerHandler>();
+                Logger.LogInfo("LibVLC handler registered for Windows");
+#endif
             });
             Logger.LogInfo("Handlers configuration completed");
       

@@ -33,51 +33,66 @@ namespace VidLingo.Controls
 
         public SimpleVideoPlayer()
         {
-            Logger.LogInfo("SimpleVideoPlayer constructor started");
+            Logger.LogInfo("🎬 Enhanced SimpleVideoPlayer constructor started");
+            
+            // Enhanced MediaElement configuration
+            this.Aspect = Aspect.AspectFit;       // Better aspect ratio handling
+            this.ShouldAutoPlay = false;          // Don't auto-play
+            this.ShouldShowPlaybackControls = false;   // Use custom controls
             
             // Subscribe to MediaElement events
             this.MediaOpened += OnMediaOpened;
             this.MediaFailed += (sender, e) => {
-                Logger.LogError($"Media failed: {e.ErrorMessage}");
-                ErrorOccurred?.Invoke(this, e.ErrorMessage ?? "Unknown error");
+                Logger.LogError($"❌ Media failed: {e.ErrorMessage}");
+                
+                // Try to provide solution for HEVC videos
+                if (e.ErrorMessage?.Contains("codec") == true || 
+                    e.ErrorMessage?.Contains("format") == true)
+                {
+                    Logger.LogInfo("🔄 HEVC/Codec issue detected - suggesting conversion");
+                    ErrorOccurred?.Invoke(this, "فرمت ویدیو پشتیبانی نمی‌شود. از دکمه تبدیل استفاده کنید");
+                }
+                else
+                {
+                    ErrorOccurred?.Invoke(this, e.ErrorMessage ?? "خطای ناشناخته");
+                }
             };
+            
             this.StateChanged += (sender, e) =>
             {
-                Logger.LogInfo($"Media state changed: {e.NewState}");
+                Logger.LogInfo($"🎬 Media state changed: {e.NewState}");
                 switch (e.NewState)
                 {
                     case CommunityToolkit.Maui.Core.MediaElementState.Playing:
-                        Logger.LogInfo("Video started playing");
+                        Logger.LogInfo("✅ Video started playing");
                         PlaybackStarted?.Invoke(this, EventArgs.Empty);
                         break;
                     case CommunityToolkit.Maui.Core.MediaElementState.Paused:
-                        Logger.LogInfo("Video paused");
+                        Logger.LogInfo("⏸️ Video paused");
                         PlaybackPaused?.Invoke(this, EventArgs.Empty);
                         break;
                     case CommunityToolkit.Maui.Core.MediaElementState.Stopped:
-                        Logger.LogInfo("Video stopped");
+                        Logger.LogInfo("⏹️ Video stopped");
                         PlaybackStopped?.Invoke(this, EventArgs.Empty);
                         break;
                     case CommunityToolkit.Maui.Core.MediaElementState.Opening:
-                        Logger.LogInfo("Video opening...");
+                        Logger.LogInfo("📂 Video opening...");
                         break;
                     case CommunityToolkit.Maui.Core.MediaElementState.Buffering:
-                        Logger.LogInfo("Video buffering...");
+                        Logger.LogInfo("⏳ Video buffering...");
                         break;
                     case CommunityToolkit.Maui.Core.MediaElementState.Failed:
-                        Logger.LogError("Video failed to load/play");
+                        Logger.LogError("❌ Video failed to load/play");
                         break;
                 }
             };
             
-            Logger.LogInfo("MediaElement events subscribed");
-
-            // Set default properties
-            this.ShouldShowPlaybackControls = false;
-            this.ShouldAutoPlay = false;
-            this.ShouldLoopPlayback = false;
+            this.MediaEnded += (sender, e) => {
+                Logger.LogInfo("🏁 Video playback ended");
+                PlaybackEnded?.Invoke(this, EventArgs.Empty);
+            };
             
-            Logger.LogInfo($"SimpleVideoPlayer created - Controls: {this.ShouldShowPlaybackControls}, AutoPlay: {this.ShouldAutoPlay}, Loop: {this.ShouldLoopPlayback}");
+            Logger.LogInfo("✅ Enhanced SimpleVideoPlayer initialized");
         }
 
         private static void OnVideoSourceChanged(BindableObject bindable, object oldValue, object newValue)

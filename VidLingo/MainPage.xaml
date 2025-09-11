@@ -11,7 +11,7 @@
             <ScrollView x:Name="VideoContainer" 
                        Orientation="Both" 
                        BackgroundColor="Black">
-                <controls:SimpleVideoPlayer x:Name="videoPlayer" 
+                <controls:LibVLCNativeVideoPlayer x:Name="videoPlayer" 
                                             BackgroundColor="Black" 
                                             VideoSource="{Binding VideoUrl}"
                                             Volume="{Binding Volume}"

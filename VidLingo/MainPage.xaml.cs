@@ -54,7 +54,7 @@ public partial class MainPage : ContentPage
     {
         try
         {
-            Logger.LogInfo("📹 MainPage constructor started with Smart Video Player");
+            Logger.LogInfo("🎬 MainPage constructor started with LibVLC Native VideoView");
             
             InitializeComponent();
             Logger.LogInfo("MainPage InitializeComponent completed");
@@ -62,21 +62,20 @@ public partial class MainPage : ContentPage
             BindingContext = this;
             Logger.LogInfo("BindingContext set");
             
-            // Event handlers for SimpleVideoPlayer (Smart Mode)
+            // Event handlers for LibVLC Native Video Player
             videoPlayer.VideoLoaded += OnVideoLoaded;
             videoPlayer.ErrorOccurred += OnVideoError;
             videoPlayer.PlaybackStarted += OnPlaybackStarted;
             videoPlayer.PlaybackPaused += OnPlaybackPaused;
             videoPlayer.PlaybackStopped += OnPlaybackStopped;
-            videoPlayer.PlaybackEnded += OnPlaybackEnded;
             videoPlayer.DurationChanged += OnDurationChanged;
-            Logger.LogInfo("🎬 Smart Video Player event handlers registered");
+            Logger.LogInfo("🎬 LibVLC Native VideoView event handlers registered");
             
-            DebugHelper.LogVideoInfo("MainPage initialized with Smart Video Player + Codec Detection");
+            DebugHelper.LogVideoInfo("MainPage initialized with LibVLC Native VideoView Player");
             
             // Load test video if available
             _ = Task.Run(LoadTestVideoAsync);
-            Logger.LogInfo("🎬 Smart MainPage constructor completed successfully");
+            Logger.LogInfo("🎬 MainPage constructor completed successfully");
         }
         catch (Exception ex)
         {
@@ -120,22 +119,22 @@ public partial class MainPage : ContentPage
     {
         MainThread.BeginInvokeOnMainThread(() =>
         {
-            StatusLabel.Text = "✅ ویدیو با LibVLC بارگیری شد";
+            StatusLabel.Text = "✅ ویدیو با LibVLC Native بارگیری شد";
             UpdateVideoInfo();
         });
-        Logger.LogInfo("📱 LibVLC: Video loaded successfully");
+        Logger.LogInfo("📱 LibVLC Native: Video loaded successfully");
     }
 
     private void UpdateVideoInfo()
     {
         try
         {
-            var info = $"🎬 Smart Video Player (SimpleVideoPlayer + Codec Detection)\n" +
+            var info = $"🎬 LibVLC Native VideoView Player\n" +
                       $"⏱️ {videoPlayer.Duration:mm\\:ss} / {videoPlayer.Position:mm\\:ss}\n" +
-                      $"📊 {videoPlayer.CurrentState}";
+                      $"📊 {(videoPlayer.IsPlaying ? "Playing" : "Stopped")}";
             VideoInfoLabel.Text = info;
             
-            AspectRatioLabel.Text = "📐 Smart Video Player (Auto-handled)";
+            AspectRatioLabel.Text = "📐 LibVLC Native (All Codecs)";
         }
         catch (Exception ex)
         {
@@ -165,7 +164,7 @@ public partial class MainPage : ContentPage
             UpdateVideoInfo();
         });
         
-        Logger.LogInfo("✅ Smart Video Player: Playback started successfully");
+        Logger.LogInfo("✅ LibVLC Native: Video playback started with full rendering!");
     }
 
     private void OnPlaybackPaused(object? sender, EventArgs e)

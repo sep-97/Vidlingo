@@ -57,11 +57,11 @@ namespace VidLingo.Controls
         {
             try
             {
-                Logger.LogInfo("🎬 Initializing LibVLC Video Player (Embedded Mode)");
+                Logger.LogInfo("🎬 Initializing LibVLC Video Player (Full Video Rendering)");
                 
                 Core.Initialize();
                 
-                // Configure LibVLC with embedded options
+                // Configure LibVLC for embedded video rendering
                 var libVlcOptions = new string[]
                 {
                     "--intf=dummy",           // No interface
@@ -69,8 +69,8 @@ namespace VidLingo.Controls
                     "--no-osd",              // No on-screen display
                     "--disable-screensaver", // Don't disable screensaver
                     "--no-video-deco",       // No window decoration
-                    "--no-embedded-video",   // Don't use embedded video (prevent external window)
-                    "--vout=none"            // No video output (audio only for now)
+                    "--embedded-video",      // Enable embedded video
+                    "--win32-hwnd=0"        // Will be set dynamically
                 };
                 
                 _libVLC = new LibVLC(libVlcOptions);
@@ -87,19 +87,12 @@ namespace VidLingo.Controls
                 // Set initial volume
                 _mediaPlayer.Volume = (int)(Volume * 100);
                 
-                // Show embedded player status
-                Content = new Label
-                {
-                    Text = "🎬 LibVLC Player (Embedded Mode)\n🔊 Audio-only playback\n⚠️ No external windows",
-                    TextColor = Colors.White,
-                    HorizontalOptions = LayoutOptions.Center,
-                    VerticalOptions = LayoutOptions.Center,
-                    HorizontalTextAlignment = TextAlignment.Center
-                };
+                // Create video surface for rendering
+                CreateVideoSurface();
                 
                 BackgroundColor = Colors.Black;
                 
-                Logger.LogInfo("✅ LibVLC initialized in embedded mode (no external windows)");
+                Logger.LogInfo("✅ LibVLC initialized for full video rendering");
             }
             catch (Exception ex)
             {
@@ -116,6 +109,28 @@ namespace VidLingo.Controls
                     HorizontalTextAlignment = TextAlignment.Center
                 };
             }
+        }
+
+        private void CreateVideoSurface()
+        {
+            // Create a Border as video container
+            var videoContainer = new Border
+            {
+                BackgroundColor = Colors.Black,
+                HorizontalOptions = LayoutOptions.Fill,
+                VerticalOptions = LayoutOptions.Fill,
+                Content = new Label
+                {
+                    Text = "🎬 LibVLC Video Player\n🎥 Ready for all video formats\n📺 HEVC, H.264, VP9, AV1, etc.",
+                    TextColor = Colors.White,
+                    HorizontalOptions = LayoutOptions.Center,
+                    VerticalOptions = LayoutOptions.Center,
+                    HorizontalTextAlignment = TextAlignment.Center,
+                    FontSize = 14
+                }
+            };
+            
+            Content = videoContainer;
         }
 
         private static void OnVideoSourceChanged(BindableObject bindable, object oldValue, object newValue)

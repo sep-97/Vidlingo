@@ -51,6 +51,7 @@
 
 	<ItemGroup>
 		<PackageReference Include="LibVLCSharp.Forms" Version="3.9.4" />
+		<PackageReference Include="LibVLCSharp.MAUI" Version="3.9.4" />
 		<PackageReference Include="Microsoft.Maui.Controls" Version="9.0.90" />
 		<PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
 		<PackageReference Include="CommunityToolkit.Maui" Version="8.0.1" />
