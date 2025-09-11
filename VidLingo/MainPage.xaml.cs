@@ -54,7 +54,7 @@ public partial class MainPage : ContentPage
     {
         try
         {
-            Logger.LogInfo("🎬 MainPage constructor started with LibVLC");
+            Logger.LogInfo("📹 MainPage constructor started with Smart Video Player");
             
             InitializeComponent();
             Logger.LogInfo("MainPage InitializeComponent completed");
@@ -62,20 +62,21 @@ public partial class MainPage : ContentPage
             BindingContext = this;
             Logger.LogInfo("BindingContext set");
             
-            // Event handlers for LibVLC video player
+            // Event handlers for SimpleVideoPlayer (Smart Mode)
             videoPlayer.VideoLoaded += OnVideoLoaded;
             videoPlayer.ErrorOccurred += OnVideoError;
             videoPlayer.PlaybackStarted += OnPlaybackStarted;
             videoPlayer.PlaybackPaused += OnPlaybackPaused;
             videoPlayer.PlaybackStopped += OnPlaybackStopped;
+            videoPlayer.PlaybackEnded += OnPlaybackEnded;
             videoPlayer.DurationChanged += OnDurationChanged;
-            Logger.LogInfo("📱 LibVLC Video player event handlers registered");
+            Logger.LogInfo("🎬 Smart Video Player event handlers registered");
             
-            DebugHelper.LogVideoInfo("MainPage initialized with LibVLCVideoPlayer");
+            DebugHelper.LogVideoInfo("MainPage initialized with Smart Video Player + Codec Detection");
             
             // Load test video if available
             _ = Task.Run(LoadTestVideoAsync);
-            Logger.LogInfo("🎬 MainPage constructor completed successfully with LibVLC");
+            Logger.LogInfo("🎬 Smart MainPage constructor completed successfully");
         }
         catch (Exception ex)
         {
@@ -129,12 +130,12 @@ public partial class MainPage : ContentPage
     {
         try
         {
-            var info = $"🎬 LibVLC Player\n" +
+            var info = $"🎬 Smart Video Player (SimpleVideoPlayer + Codec Detection)\n" +
                       $"⏱️ {videoPlayer.Duration:mm\\:ss} / {videoPlayer.Position:mm\\:ss}\n" +
-                      $"📊 {(videoPlayer.IsPlaying ? "Playing" : "Stopped")}";
+                      $"📊 {videoPlayer.CurrentState}";
             VideoInfoLabel.Text = info;
             
-            AspectRatioLabel.Text = "📐 LibVLC (Auto-handled)";
+            AspectRatioLabel.Text = "📐 Smart Video Player (Auto-handled)";
         }
         catch (Exception ex)
         {
@@ -164,15 +165,7 @@ public partial class MainPage : ContentPage
             UpdateVideoInfo();
         });
         
-        // LibVLC handles video rendering automatically
-        _ = Task.Run(async () =>
-        {
-            await Task.Delay(3000); // Wait 3 seconds for video to stabilize
-            Logger.LogInfo("📱 LibVLC: Playback stability check completed");
-            
-            // LibVLC automatically handles codec compatibility
-            Logger.LogInfo("✅ LibVLC handles HEVC and other codecs natively");
-        });
+        Logger.LogInfo("✅ Smart Video Player: Playback started successfully");
     }
 
     private void OnPlaybackPaused(object? sender, EventArgs e)
