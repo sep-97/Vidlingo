@@ -5,15 +5,44 @@
              x:Class="VidLingo.MainPage"
              Title="VidLingo Player">
 
-    <Grid RowDefinitions="*, Auto, Auto">
-        <!-- Simple Video Player -->
-        <controls:SimpleVideoPlayer x:Name="videoPlayer" 
-                                    Grid.Row="0" 
-                                    BackgroundColor="Black" 
-                                    VideoSource="{Binding VideoUrl}"
-                                    Volume="{Binding Volume}"
-                                    HorizontalOptions="Fill" 
-                                    VerticalOptions="Fill" />
+    <Grid RowDefinitions="2*, Auto, Auto">
+        <!-- Smart Video Player with Codec Detection -->
+        <Grid Grid.Row="0">
+            <ScrollView x:Name="VideoContainer" 
+                       Orientation="Both" 
+                       BackgroundColor="Black">
+                <controls:SimpleVideoPlayer x:Name="videoPlayer" 
+                                            BackgroundColor="Black" 
+                                            VideoSource="{Binding VideoUrl}"
+                                            Volume="{Binding Volume}"
+                                            HorizontalOptions="Fill" 
+                                            VerticalOptions="Fill" />
+            </ScrollView>
+            
+            <!-- Debug Info Overlay -->
+            <Border BackgroundColor="#80000000" 
+                    HorizontalOptions="Start" 
+                    VerticalOptions="Start" 
+                    Margin="10"
+                    Padding="8"
+                    StrokeThickness="0">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="5" />
+                </Border.StrokeShape>
+                <StackLayout>
+                    <Label x:Name="VideoInfoLabel" 
+                           Text="📹 Smart Player: Loading..." 
+                           TextColor="White" 
+                           FontSize="10" 
+                           FontFamily="Consolas" />
+                    <Label x:Name="AspectRatioLabel" 
+                           Text="📐 Codec: Detecting..." 
+                           TextColor="Yellow" 
+                           FontSize="9" 
+                           FontFamily="Consolas" />
+                </StackLayout>
+            </Border>
+        </Grid>
 
         <!-- Status and Info Display -->
         <Grid Grid.Row="1" BackgroundColor="#1C1C1C" Padding="10">
@@ -42,6 +71,13 @@
                             BackgroundColor="DodgerBlue" 
                             TextColor="White" 
                             Padding="15,8" />
+                    <Button x:Name="ConvertButton"
+                            Text="🔄 تبدیل کدک" 
+                            Clicked="OnConvertVideoClicked" 
+                            BackgroundColor="Orange" 
+                            TextColor="White" 
+                            Padding="15,8"
+                            IsVisible="False" />
                 </HorizontalStackLayout>
                 
                 <!-- Playback Controls -->

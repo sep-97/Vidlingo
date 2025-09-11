@@ -115,6 +115,57 @@ namespace VidLingo.Controls
             Logger.LogInfo($"Media opened successfully - Duration: {Duration}, Width: {Width}, Height: {Height}");
             Logger.LogInfo($"Media aspect ratio and size information logged");
             
+            // Dynamic sizing based on video dimensions
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                try
+                {
+                    if (Width > 0 && Height > 0)
+                    {
+                        Logger.LogInfo($"Setting dynamic size based on video dimensions: {Width}x{Height}");
+                        
+                        // Calculate aspect ratio
+                        double aspectRatio = Width / Height;
+                        Logger.LogInfo($"Video aspect ratio: {aspectRatio:F2}");
+                        
+                        // Set appropriate sizing based on aspect ratio
+                        if (Height < 300) // Very wide/thin videos
+                        {
+                            Logger.LogInfo("Video is very thin, setting minimum height with AspectFit");
+                            this.Aspect = Aspect.AspectFit;
+                            this.HeightRequest = Math.Max(300, Height * 2); // At least 300px or 2x original
+                            this.HorizontalOptions = LayoutOptions.Fill;
+                            this.VerticalOptions = LayoutOptions.Center;
+                        }
+                        else if (aspectRatio > 3) // Ultra-wide videos
+                        {
+                            Logger.LogInfo("Ultra-wide video detected, using AspectFit with scrolling");
+                            this.Aspect = Aspect.AspectFit;
+                            this.HorizontalOptions = LayoutOptions.Fill;
+                            this.VerticalOptions = LayoutOptions.Fill;
+                        }
+                        else // Normal aspect ratio videos
+                        {
+                            Logger.LogInfo("Normal aspect ratio, using AspectFit");
+                            this.Aspect = Aspect.AspectFit;
+                            this.HorizontalOptions = LayoutOptions.Fill;
+                            this.VerticalOptions = LayoutOptions.Fill;
+                        }
+                    }
+                    else
+                    {
+                        Logger.LogInfo("Video dimensions not available yet, using default sizing");
+                        this.Aspect = Aspect.AspectFit;
+                        this.HorizontalOptions = LayoutOptions.Fill;
+                        this.VerticalOptions = LayoutOptions.Fill;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError($"Error setting dynamic video size: {ex.Message}");
+                }
+            });
+            
             VideoLoaded?.Invoke(this, EventArgs.Empty);
             if (Duration != TimeSpan.Zero)
             {
