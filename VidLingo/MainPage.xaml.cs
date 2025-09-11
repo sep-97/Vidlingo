@@ -51,22 +51,37 @@ public partial class MainPage : ContentPage
 
     public MainPage()
     {
-        InitializeComponent();
-        BindingContext = this;
-        
-        // Event handlers for video player
-        videoPlayer.VideoLoaded += OnVideoLoaded;
-        videoPlayer.ErrorOccurred += OnVideoError;
-        videoPlayer.PlaybackStarted += OnPlaybackStarted;
-        videoPlayer.PlaybackPaused += OnPlaybackPaused;
-        videoPlayer.PlaybackStopped += OnPlaybackStopped;
-        videoPlayer.PlaybackEnded += OnPlaybackEnded;
-        videoPlayer.DurationChanged += OnDurationChanged;
-        
-        DebugHelper.LogVideoInfo("MainPage initialized with SimpleVideoPlayer");
-        
-        // Load test video if available
-        _ = Task.Run(LoadTestVideoAsync);
+        try
+        {
+            Logger.LogInfo("MainPage constructor started");
+            
+            InitializeComponent();
+            Logger.LogInfo("MainPage InitializeComponent completed");
+            
+            BindingContext = this;
+            Logger.LogInfo("BindingContext set");
+            
+            // Event handlers for video player
+            videoPlayer.VideoLoaded += OnVideoLoaded;
+            videoPlayer.ErrorOccurred += OnVideoError;
+            videoPlayer.PlaybackStarted += OnPlaybackStarted;
+            videoPlayer.PlaybackPaused += OnPlaybackPaused;
+            videoPlayer.PlaybackStopped += OnPlaybackStopped;
+            videoPlayer.PlaybackEnded += OnPlaybackEnded;
+            videoPlayer.DurationChanged += OnDurationChanged;
+            Logger.LogInfo("Video player event handlers registered");
+            
+            DebugHelper.LogVideoInfo("MainPage initialized with SimpleVideoPlayer");
+            
+            // Load test video if available
+            _ = Task.Run(LoadTestVideoAsync);
+            Logger.LogInfo("MainPage constructor completed successfully");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError("Error in MainPage constructor", ex);
+            throw;
+        }
     }
 
     private async Task LoadTestVideoAsync()
@@ -102,53 +117,108 @@ public partial class MainPage : ContentPage
 
     private void OnVideoLoaded(object? sender, EventArgs e)
     {
-        StatusLabel.Text = "ویدیو با موفقیت بارگذاری شد";
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            StatusLabel.Text = "ویدیو با موفقیت بارگذاری شد";
+            VideoAnalyzer.LogMediaElementState("Video Loaded", videoPlayer);
+        });
         DebugHelper.LogVideoInfo("Video loaded successfully");
     }
 
     private void OnVideoError(object? sender, string error)
     {
-        StatusLabel.Text = $"خطا: {error}";
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            StatusLabel.Text = $"خطا: {error}";
+            VideoAnalyzer.LogMediaElementState("Video Error", videoPlayer);
+        });
+        Logger.LogError($"Video playback error: {error}");
         DebugHelper.LogError($"Video error: {error}");
     }
 
     private void OnPlaybackStarted(object? sender, EventArgs e)
     {
-        _isPlaying = true;
-        PlayPauseButton.Text = "⏸️ مکث";
-        PlayPauseButton.BackgroundColor = Colors.Orange;
-        StatusLabel.Text = "در حال پخش...";
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            _isPlaying = true;
+            PlayPauseButton.Text = "⏸️ مکث";
+            PlayPauseButton.BackgroundColor = Colors.Orange;
+            StatusLabel.Text = "در حال پخش...";
+        });
+        
+        // Check for black screen after a short delay
+        _ = Task.Run(async () =>
+        {
+            await Task.Delay(3000); // Wait 3 seconds for video to stabilize
+            VideoAnalyzer.LogMediaElementState("Playback Check", videoPlayer);
+            
+            // If video dimensions are still 0x0 after 3 seconds, suggest solutions
+            if (videoPlayer.Width <= 0 || videoPlayer.Height <= 0)
+            {
+                VideoAnalyzer.SuggestBlackScreenSolutions();
+            }
+        });
     }
 
     private void OnPlaybackPaused(object? sender, EventArgs e)
     {
-        _isPlaying = false;
-        PlayPauseButton.Text = "▶️ پخش";
-        PlayPauseButton.BackgroundColor = Colors.Green;
-        StatusLabel.Text = "متوقف شده";
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            _isPlaying = false;
+            PlayPauseButton.Text = "▶️ پخش";
+            PlayPauseButton.BackgroundColor = Colors.Green;
+            StatusLabel.Text = "متوقف شده";
+        });
     }
 
     private void OnPlaybackStopped(object? sender, EventArgs e)
     {
-        _isPlaying = false;
-        PlayPauseButton.Text = "▶️ پخش";
-        PlayPauseButton.BackgroundColor = Colors.Green;
-        StatusLabel.Text = "توقف";
-        Position = 0;
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            _isPlaying = false;
+            PlayPauseButton.Text = "▶️ پخش";
+            PlayPauseButton.BackgroundColor = Colors.Green;
+            StatusLabel.Text = "توقف";
+            Position = 0;
+        });
     }
 
     private void OnPlaybackEnded(object? sender, EventArgs e)
     {
-        _isPlaying = false;
-        PlayPauseButton.Text = "▶️ پخش";
-        PlayPauseButton.BackgroundColor = Colors.Green;
-        StatusLabel.Text = "پایان ویدیو";
-        Position = 0;
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            _isPlaying = false;
+            PlayPauseButton.Text = "▶️ پخش";
+            PlayPauseButton.BackgroundColor = Colors.Green;
+            StatusLabel.Text = "پایان ویدیو";
+            Position = 0;
+        });
     }
 
     private void OnDurationChanged(object? sender, TimeSpan duration)
     {
-        DurationLabel.Text = $"مدت: {duration:mm\\:ss}";
+        try
+        {
+            Logger.LogInfo($"OnDurationChanged called with duration: {duration}");
+            
+            // Update UI on main thread
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                try
+                {
+                    DurationLabel.Text = $"مدت: {duration:mm\\:ss}";
+                    Logger.LogInfo("Duration label updated successfully");
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError("Error updating duration label", ex);
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError("Error in OnDurationChanged", ex);
+        }
     }
 
     private async void OnPickVideoClicked(object? sender, EventArgs e)
@@ -169,12 +239,20 @@ public partial class MainPage : ContentPage
 
             if (result != null)
             {
+                Logger.LogInfo($"User selected video: {result.FileName} at {result.FullPath}");
+                VideoAnalyzer.AnalyzeVideoFile(result.FullPath);
+                
                 DebugHelper.LogVideoInfo($"Video selected: {result.FullPath}");
                 VideoUrl = result.FullPath;
                 StatusLabel.Text = $"ویدیو بارگذاری شد: {result.FileName}";
+                
+                // Log the media element state after setting source
+                await Task.Delay(1000); // Give it time to load
+                VideoAnalyzer.LogMediaElementState("After Video Selection", videoPlayer);
             }
             else
             {
+                Logger.LogInfo("User cancelled video selection");
                 StatusLabel.Text = "هیچ ویدیویی انتخاب نشد";
             }
         }

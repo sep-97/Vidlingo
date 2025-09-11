@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Maui;
 using VidLingo.Services;
+using VidLingo.Classes;
 using Microsoft.Extensions.Logging;
 
 namespace VidLingo;
@@ -8,31 +9,41 @@ public static class MauiProgram
 {
     public static MauiApp CreateMauiApp()
     {
-        var builder = MauiApp.CreateBuilder();
+        try
+        {
+            Logger.LogInfo("MauiProgram.CreateMauiApp started");
+            
+            var builder = MauiApp.CreateBuilder();
+            Logger.LogInfo("MauiApp.CreateBuilder completed");
 
-        builder
-            .UseMauiApp<App>()
-            .UseMauiCommunityToolkit()
-            .UseMauiCommunityToolkitMediaElement()
-            .ConfigureFonts(fonts =>
+            builder
+                .UseMauiApp<App>()
+                .UseMauiCommunityToolkit()
+                .UseMauiCommunityToolkitMediaElement()
+                .ConfigureFonts(fonts =>
+                {
+                    fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
+                });
+            Logger.LogInfo("Basic configuration completed");
+
+            builder.ConfigureMauiHandlers(handlers =>
             {
-                fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
+                // No custom handlers needed for MediaElement
             });
-
-        builder.ConfigureMauiHandlers(handlers =>
+            Logger.LogInfo("Handlers configuration completed");
+      
+            builder.Services.AddTransient<IFolderPicker, WindowsFolderPicker>();
+            Logger.LogInfo("Services registration completed");
+            
+            var app = builder.Build();
+            Logger.LogInfo("MauiApp built successfully");
+            
+            return app;
+        }
+        catch (Exception ex)
         {
-            // No custom handlers needed for MediaElement
-        });
-  
-        builder.Services.AddSingleton<IFolderPicker>(_ =>
-        {
-            #if WINDOWS
-                return new WindowsFolderPicker();
-            #else
-                throw new PlatformNotSupportedException();
-            #endif
-        });
-        
-        return builder.Build();
+            Logger.LogError("Error in MauiProgram.CreateMauiApp", ex);
+            throw;
+        }
     }
 }

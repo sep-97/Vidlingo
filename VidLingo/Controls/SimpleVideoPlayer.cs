@@ -1,6 +1,7 @@
 using CommunityToolkit.Maui.Views;
 using CommunityToolkit.Maui.Core.Primitives;
 using CommunityToolkit.Maui.Core;
+using VidLingo.Classes;
 using System;
 
 namespace VidLingo.Controls
@@ -32,44 +33,88 @@ namespace VidLingo.Controls
 
         public SimpleVideoPlayer()
         {
+            Logger.LogInfo("SimpleVideoPlayer constructor started");
+            
             // Subscribe to MediaElement events
             this.MediaOpened += OnMediaOpened;
-            this.MediaFailed += (sender, e) => ErrorOccurred?.Invoke(this, e.ErrorMessage ?? "Unknown error");
+            this.MediaFailed += (sender, e) => {
+                Logger.LogError($"Media failed: {e.ErrorMessage}");
+                ErrorOccurred?.Invoke(this, e.ErrorMessage ?? "Unknown error");
+            };
             this.StateChanged += (sender, e) =>
             {
+                Logger.LogInfo($"Media state changed: {e.NewState}");
                 switch (e.NewState)
                 {
                     case CommunityToolkit.Maui.Core.MediaElementState.Playing:
+                        Logger.LogInfo("Video started playing");
                         PlaybackStarted?.Invoke(this, EventArgs.Empty);
                         break;
                     case CommunityToolkit.Maui.Core.MediaElementState.Paused:
+                        Logger.LogInfo("Video paused");
                         PlaybackPaused?.Invoke(this, EventArgs.Empty);
                         break;
                     case CommunityToolkit.Maui.Core.MediaElementState.Stopped:
+                        Logger.LogInfo("Video stopped");
                         PlaybackStopped?.Invoke(this, EventArgs.Empty);
+                        break;
+                    case CommunityToolkit.Maui.Core.MediaElementState.Opening:
+                        Logger.LogInfo("Video opening...");
+                        break;
+                    case CommunityToolkit.Maui.Core.MediaElementState.Buffering:
+                        Logger.LogInfo("Video buffering...");
+                        break;
+                    case CommunityToolkit.Maui.Core.MediaElementState.Failed:
+                        Logger.LogError("Video failed to load/play");
                         break;
                 }
             };
+            
+            Logger.LogInfo("MediaElement events subscribed");
 
             // Set default properties
             this.ShouldShowPlaybackControls = false;
             this.ShouldAutoPlay = false;
             this.ShouldLoopPlayback = false;
+            
+            Logger.LogInfo($"SimpleVideoPlayer created - Controls: {this.ShouldShowPlaybackControls}, AutoPlay: {this.ShouldAutoPlay}, Loop: {this.ShouldLoopPlayback}");
         }
 
         private static void OnVideoSourceChanged(BindableObject bindable, object oldValue, object newValue)
         {
             if (bindable is SimpleVideoPlayer player && newValue is string source)
             {
-                if (!string.IsNullOrEmpty(source) && System.IO.File.Exists(source))
+                Logger.LogInfo($"Video source changed from '{oldValue}' to '{source}'");
+                
+                if (!string.IsNullOrEmpty(source))
                 {
-                    player.Source = MediaSource.FromFile(source);
+                    if (System.IO.File.Exists(source))
+                    {
+                        var fileInfo = new System.IO.FileInfo(source);
+                        Logger.LogInfo($"Video file exists - Size: {fileInfo.Length} bytes, Extension: {fileInfo.Extension}");
+                        
+                        var mediaSource = MediaSource.FromFile(source);
+                        player.Source = mediaSource;
+                        Logger.LogInfo("MediaSource set successfully");
+                    }
+                    else
+                    {
+                        Logger.LogError($"Video file does not exist: {source}");
+                    }
+                }
+                else
+                {
+                    Logger.LogInfo("Video source set to null or empty");
+                    player.Source = null;
                 }
             }
         }
 
         private void OnMediaOpened(object? sender, EventArgs e)
         {
+            Logger.LogInfo($"Media opened successfully - Duration: {Duration}, Width: {Width}, Height: {Height}");
+            Logger.LogInfo($"Media aspect ratio and size information logged");
+            
             VideoLoaded?.Invoke(this, EventArgs.Empty);
             if (Duration != TimeSpan.Zero)
             {
