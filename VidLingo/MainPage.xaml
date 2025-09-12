@@ -2,21 +2,44 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:controls="clr-namespace:VidLingo.Controls"
+             xmlns:toolkit="http://schemas.microsoft.com/dotnet/2022/maui/toolkit"
              x:Class="VidLingo.MainPage"
              Title="VidLingo Player">
 
     <Grid RowDefinitions="2*, Auto, Auto">
-        <!-- Smart Video Player with Codec Detection -->
+        <!-- Universal Video Player -->
         <Grid Grid.Row="0">
             <ScrollView x:Name="VideoContainer" 
                        Orientation="Both" 
                        BackgroundColor="Black">
-                <controls:LibVLCNativeVideoPlayer x:Name="videoPlayer" 
-                                            BackgroundColor="Black" 
-                                            VideoSource="{Binding VideoUrl}"
-                                            Volume="{Binding Volume}"
-                                            HorizontalOptions="Fill" 
-                                            VerticalOptions="Fill" />
+                <Grid>
+                    <!-- Windows Media Player - Universal Support -->
+                    <controls:WindowsVideoPlayer x:Name="windowsPlayer" 
+                                                 BackgroundColor="Black" 
+                                                 VideoSource="{Binding VideoUrl}"
+                                                 Volume="{Binding Volume}"
+                                                 HorizontalOptions="Fill" 
+                                                 VerticalOptions="Fill"
+                                                 IsVisible="True" />
+                    
+                    <!-- MediaElement player - backup -->
+                    <controls:SimpleVideoPlayer x:Name="videoPlayer" 
+                                                 BackgroundColor="Black" 
+                                                 VideoSource="{Binding VideoUrl}"
+                                                 Volume="{Binding Volume}"
+                                                 HorizontalOptions="Fill" 
+                                                 VerticalOptions="Fill"
+                                                 IsVisible="False" />
+                    
+                    <!-- LibVLC player - hidden -->
+                    <controls:LibVLCNativeVideoPlayer x:Name="libVLCPlayer"
+                                                      BackgroundColor="Black"
+                                                      VideoSource="{Binding VideoUrl}"
+                                                      Volume="{Binding Volume}"
+                                                      HorizontalOptions="Fill"
+                                                      VerticalOptions="Fill"
+                                                      IsVisible="False" />
+                </Grid>
             </ScrollView>
             
             <!-- Debug Info Overlay -->

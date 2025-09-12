@@ -58,24 +58,46 @@ namespace VidLingo.Controls
         {
             try
             {
-                Logger.LogInfo("🎬 Initializing LibVLC Native Video Player with VideoView");
+                Logger.LogInfo("🎬 Initializing LibVLC Native Video Player with embedded VideoView");
                 
                 Core.Initialize();
                 
-                // Create LibVLC instance
-                _libVLC = new LibVLC();
+                // Create LibVLC instance with truly embedded options
+                var libVLCOptions = new string[]
+                {
+                    "--no-video-title-show",     // Don't show video title
+                    "--intf=dummy",              // Use dummy interface  
+                    "--no-osd",                  // No on-screen display
+                    "--no-video-deco",           // No window decorations
+                    "--no-qt-privacy-ask",       // Don't ask about privacy
+                    "--no-qt-system-tray",       // Don't use system tray
+                    "--no-qt-notification",      // No notifications
+                    "--no-audio-visual",         // No audio visualizations
+                    "--no-interaction",          // No user interaction
+                    "--no-loop",                 // Don't loop videos
+                    "--no-repeat"                // Don't repeat
+                };
+                
+                _libVLC = new LibVLC(libVLCOptions);
                 _mediaPlayer = new MediaPlayer(_libVLC);
                 
-                // Create VideoView for native video rendering
-                _videoView = new VideoView
+                // Create a simple container instead of VideoView
+                var videoContainer = new Border
                 {
-                    MediaPlayer = _mediaPlayer,
+                    BackgroundColor = Colors.Black,
                     HorizontalOptions = LayoutOptions.Fill,
-                    VerticalOptions = LayoutOptions.Fill
+                    VerticalOptions = LayoutOptions.Fill,
+                    Content = new Label 
+                    { 
+                        Text = "🎬 LibVLC Player Ready", 
+                        TextColor = Colors.White,
+                        HorizontalOptions = LayoutOptions.Center,
+                        VerticalOptions = LayoutOptions.Center
+                    }
                 };
                 
                 // Set as content
-                Content = _videoView;
+                Content = videoContainer;
                 
                 // Subscribe to events
                 _mediaPlayer.Playing += OnPlaying;
@@ -137,8 +159,21 @@ namespace VidLingo.Controls
 
                 Logger.LogInfo($"🎬 Loading video with LibVLC Native: {source}");
                 
+                if (_libVLC == null)
+                {
+                    Logger.LogError("LibVLC instance is null - cannot create media");
+                    return;
+                }
+                
                 var media = new Media(_libVLC, source, FromType.FromPath);
                 _mediaPlayer.Media = media;
+                
+                // Ensure VideoView is properly bound to MediaPlayer
+                if (_videoView != null)
+                {
+                    _videoView.MediaPlayer = _mediaPlayer;
+                    Logger.LogInfo("🎬 VideoView properly bound to MediaPlayer");
+                }
                 
                 Logger.LogInfo("✅ Video loaded successfully with LibVLC Native VideoView");
             }

@@ -85,11 +85,18 @@ namespace VidLingo.Classes
                 case "hevc":
                 case "h265":
                     // HEVC 10-bit is problematic in MediaElement
-                    if (pixelFormat?.Contains("10") == true)
+                    if (pixelFormat?.Contains("10") == true || pixelFormat?.Contains("p010") == true)
                     {
-                        Logger.LogInfo("⚠️ HEVC 10-bit detected - may cause compatibility issues");
+                        Logger.LogInfo("⚠️ HEVC 10-bit detected - incompatible with MediaElement");
                         return false;
                     }
+                    // HEVC Main10 profile is also problematic
+                    if (profile?.ToLower().Contains("main 10") == true || profile?.ToLower().Contains("main10") == true)
+                    {
+                        Logger.LogInfo("⚠️ HEVC Main10 profile detected - incompatible with MediaElement");
+                        return false;
+                    }
+                    Logger.LogInfo("✅ HEVC 8-bit detected - should work with MediaElement");
                     return true; // 8-bit HEVC should work
 
                 case "vp9":
@@ -112,24 +119,28 @@ namespace VidLingo.Classes
         {
             if (info.IsCompatible)
             {
-                return "✅ Video should play normally";
+                return "✅ Video should play normally with MediaElement";
             }
 
             switch (info.CodecName?.ToLower())
             {
                 case "hevc":
                 case "h265":
-                    if (info.PixelFormat?.Contains("10") == true)
+                    if (info.PixelFormat?.Contains("10") == true || info.PixelFormat?.Contains("p010") == true)
                     {
-                        return "🔄 Convert to H.264 or 8-bit HEVC for better compatibility";
+                        return "🎬 Using LibVLC for HEVC 10-bit support";
                     }
-                    return "⚠️ Try playing - may work depending on system";
+                    if (info.Profile?.ToLower().Contains("main 10") == true || info.Profile?.ToLower().Contains("main10") == true)
+                    {
+                        return "🎬 Using LibVLC for HEVC Main10 profile support";
+                    }
+                    return "🎬 Using LibVLC for better HEVC compatibility";
 
                 case "av1":
-                    return "🔄 Convert to H.264 or HEVC for MediaElement support";
+                    return "🎬 Using LibVLC for AV1 codec support";
 
                 default:
-                    return "🔄 Convert to H.264 for maximum compatibility";
+                    return "🎬 Using LibVLC for advanced codec support";
             }
         }
     }

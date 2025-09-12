@@ -3,6 +3,7 @@ using VidLingo.Services;
 using VidLingo.Classes;
 using VidLingo.Controls;
 using Microsoft.Extensions.Logging;
+using LibVLCSharp.MAUI;
 
 #if WINDOWS
 using VidLingo.Platforms.Windows;
@@ -25,6 +26,7 @@ public static class MauiProgram
                 .UseMauiApp<App>()
                 .UseMauiCommunityToolkit()
                 .UseMauiCommunityToolkitMediaElement()
+                .UseLibVLCSharp()
                 .ConfigureFonts(fonts =>
                 {
                     fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");

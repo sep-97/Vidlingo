@@ -35,26 +35,40 @@ namespace VidLingo.Controls
         {
             Logger.LogInfo("🎬 Enhanced SimpleVideoPlayer constructor started");
             
-            // Enhanced MediaElement configuration
-            this.Aspect = Aspect.AspectFit;       // Better aspect ratio handling
-            this.ShouldAutoPlay = false;          // Don't auto-play
-            this.ShouldShowPlaybackControls = false;   // Use custom controls
+            // Enhanced MediaElement configuration for better codec support
+            this.Aspect = Aspect.AspectFit;              // Better aspect ratio handling
+            this.ShouldAutoPlay = false;                 // Don't auto-play
+            this.ShouldShowPlaybackControls = false;    // Use custom controls
+            this.ShouldKeepScreenOn = true;              // Keep screen on during playback
+            this.ShouldLoopPlayback = false;             // Don't loop
+            
+            // Set volume to reasonable level
+            this.Volume = 0.5;
+            
+            Logger.LogInfo("🎬 MediaElement configured for better codec support");
             
             // Subscribe to MediaElement events
             this.MediaOpened += OnMediaOpened;
             this.MediaFailed += (sender, e) => {
                 Logger.LogError($"❌ Media failed: {e.ErrorMessage}");
                 
-                // Try to provide solution for HEVC videos
-                if (e.ErrorMessage?.Contains("codec") == true || 
-                    e.ErrorMessage?.Contains("format") == true)
+                // More specific error handling
+                if (e.ErrorMessage?.ToLower().Contains("hevc") == true || 
+                    e.ErrorMessage?.ToLower().Contains("h265") == true ||
+                    e.ErrorMessage?.ToLower().Contains("x265") == true)
                 {
-                    Logger.LogInfo("🔄 HEVC/Codec issue detected - suggesting conversion");
-                    ErrorOccurred?.Invoke(this, "فرمت ویدیو پشتیبانی نمی‌شود. از دکمه تبدیل استفاده کنید");
+                    Logger.LogInfo("🔄 HEVC/x265 codec issue detected");
+                    ErrorOccurred?.Invoke(this, "HEVC/x265 codec پشتیبانی نمی‌شود");
+                }
+                else if (e.ErrorMessage?.Contains("codec") == true || 
+                         e.ErrorMessage?.Contains("format") == true)
+                {
+                    Logger.LogInfo("🔄 General codec/format issue detected");
+                    ErrorOccurred?.Invoke(this, "فرمت ویدیو پشتیبانی نمی‌شود");
                 }
                 else
                 {
-                    ErrorOccurred?.Invoke(this, e.ErrorMessage ?? "خطای ناشناخته");
+                    ErrorOccurred?.Invoke(this, e.ErrorMessage ?? "خطای ناشناخته در پخش ویدیو");
                 }
             };
             

@@ -49,12 +49,13 @@ public partial class MainPage : ContentPage
 
     private bool _isPlaying = false;
     private bool _isUpdatingPosition = false;
+    private bool _isUsingLibVLC = false; // Track which player is active
 
     public MainPage()
     {
         try
         {
-            Logger.LogInfo("🎬 MainPage constructor started with LibVLC Native VideoView");
+            Logger.LogInfo("🎬 MainPage constructor started with Smart Codec Detection");
             
             InitializeComponent();
             Logger.LogInfo("MainPage InitializeComponent completed");
@@ -62,19 +63,34 @@ public partial class MainPage : ContentPage
             BindingContext = this;
             Logger.LogInfo("BindingContext set");
             
-            // Event handlers for LibVLC Native Video Player
+            // Event handlers for SimpleVideoPlayer (MediaElement based)
             videoPlayer.VideoLoaded += OnVideoLoaded;
             videoPlayer.ErrorOccurred += OnVideoError;
             videoPlayer.PlaybackStarted += OnPlaybackStarted;
             videoPlayer.PlaybackPaused += OnPlaybackPaused;
             videoPlayer.PlaybackStopped += OnPlaybackStopped;
-            videoPlayer.DurationChanged += OnDurationChanged;
-            Logger.LogInfo("🎬 LibVLC Native VideoView event handlers registered");
+            Logger.LogInfo("🎬 SimpleVideoPlayer event handlers registered");
             
-            DebugHelper.LogVideoInfo("MainPage initialized with LibVLC Native VideoView Player");
+            // Event handlers for LibVLC Player
+            libVLCPlayer.VideoLoaded += OnLibVLCVideoLoaded;
+            libVLCPlayer.ErrorOccurred += OnLibVLCVideoError;
+            libVLCPlayer.PlaybackStarted += OnLibVLCPlaybackStarted;
+            libVLCPlayer.PlaybackPaused += OnLibVLCPlaybackPaused;
+            libVLCPlayer.PlaybackStopped += OnLibVLCPlaybackStopped;
+            Logger.LogInfo("🎬 LibVLC Player event handlers registered");
             
-            // Load test video if available
-            _ = Task.Run(LoadTestVideoAsync);
+            // Event handlers for Windows Media Player
+            windowsPlayer.VideoLoaded += OnWindowsPlayerVideoLoaded;
+            windowsPlayer.ErrorOccurred += OnWindowsPlayerVideoError;
+            windowsPlayer.PlaybackStarted += OnWindowsPlayerPlaybackStarted;
+            windowsPlayer.PlaybackPaused += OnWindowsPlayerPlaybackPaused;
+            windowsPlayer.PlaybackStopped += OnWindowsPlayerPlaybackStopped;
+            Logger.LogInfo("🎬 Windows Media Player event handlers registered");
+            
+            DebugHelper.LogVideoInfo("MainPage initialized with Smart Codec Detection");
+            
+            // Don't auto-load test videos - let user select their own videos
+            // _ = Task.Run(LoadTestVideoAsync);
             Logger.LogInfo("🎬 MainPage constructor completed successfully");
         }
         catch (Exception ex)
@@ -102,8 +118,7 @@ public partial class MainPage : ContentPage
                     await Dispatcher.DispatchAsync(() =>
                     {
                         DebugHelper.LogVideoInfo($"Loading test video: {path}");
-                        VideoUrl = path;
-                        StatusLabel.Text = $"ویدیو تست بارگذاری شد: {Path.GetFileName(path)}";
+                        SelectOptimalPlayerForVideo(path, Path.GetFileName(path));
                     });
                     break;
                 }
@@ -119,38 +134,34 @@ public partial class MainPage : ContentPage
     {
         MainThread.BeginInvokeOnMainThread(() =>
         {
-            StatusLabel.Text = "✅ ویدیو با LibVLC Native بارگیری شد";
+            StatusLabel.Text = "✅ ویدیو با SimpleVideoPlayer بارگیری شد";
             UpdateVideoInfo();
         });
-        Logger.LogInfo("📱 LibVLC Native: Video loaded successfully");
+        Logger.LogInfo("📱 SimpleVideoPlayer: Video loaded successfully");
     }
 
-    private void UpdateVideoInfo()
-    {
-        try
-        {
-            var info = $"🎬 LibVLC Native VideoView Player\n" +
-                      $"⏱️ {videoPlayer.Duration:mm\\:ss} / {videoPlayer.Position:mm\\:ss}\n" +
-                      $"📊 {(videoPlayer.IsPlaying ? "Playing" : "Stopped")}";
-            VideoInfoLabel.Text = info;
-            
-            AspectRatioLabel.Text = "📐 LibVLC Native (All Codecs)";
-        }
-        catch (Exception ex)
-        {
-            VideoInfoLabel.Text = $"❌ Error: {ex.Message}";
-            AspectRatioLabel.Text = "📐 Unknown";
-        }
-    }
-
-    private void OnVideoError(object? sender, string error)
+    private void OnVideoError(object? sender, string errorMessage)
     {
         MainThread.BeginInvokeOnMainThread(() =>
         {
-            StatusLabel.Text = $"❌ LibVLC خطا: {error}";
+            StatusLabel.Text = $"❌ خطا: {errorMessage}";
+            VideoInfoLabel.Text = "❌ این فرمت ویدیو پشتیبانی نمی‌شود";
+            
+            // Show convert button for unsupported videos
+            ConvertButton.IsVisible = true;
+            
+            // Show codec suggestion
+            if (errorMessage.Contains("HEVC") || errorMessage.Contains("x265") || 
+                errorMessage.Contains("format") || errorMessage.Contains("codec"))
+            {
+                AspectRatioLabel.Text = "💡 ویدیو را به MP4 H.264 تبدیل کنید";
+            }
+            else
+            {
+                AspectRatioLabel.Text = "💡 فرمت پشتیبانی نمی‌شود";
+            }
         });
-        Logger.LogError($"📱 LibVLC playback error: {error}");
-        DebugHelper.LogError($"Video error: {error}");
+        Logger.LogError($"📱 SimpleVideoPlayer: {errorMessage}");
     }
 
     private void OnPlaybackStarted(object? sender, EventArgs e)
@@ -158,13 +169,10 @@ public partial class MainPage : ContentPage
         MainThread.BeginInvokeOnMainThread(() =>
         {
             _isPlaying = true;
-            PlayPauseButton.Text = "⏸️ مکث";
-            PlayPauseButton.BackgroundColor = Colors.Orange;
-            StatusLabel.Text = "در حال پخش...";
+            StatusLabel.Text = "▶️ در حال پخش";
             UpdateVideoInfo();
         });
-        
-        Logger.LogInfo("✅ LibVLC Native: Video playback started with full rendering!");
+        Logger.LogInfo("📱 SimpleVideoPlayer: Playback started");
     }
 
     private void OnPlaybackPaused(object? sender, EventArgs e)
@@ -172,10 +180,10 @@ public partial class MainPage : ContentPage
         MainThread.BeginInvokeOnMainThread(() =>
         {
             _isPlaying = false;
-            PlayPauseButton.Text = "▶️ پخش";
-            PlayPauseButton.BackgroundColor = Colors.Green;
-            StatusLabel.Text = "متوقف شده";
+            StatusLabel.Text = "⏸️ متوقف شد";
+            UpdateVideoInfo();
         });
+        Logger.LogInfo("📱 SimpleVideoPlayer: Playback paused");
     }
 
     private void OnPlaybackStopped(object? sender, EventArgs e)
@@ -183,23 +191,29 @@ public partial class MainPage : ContentPage
         MainThread.BeginInvokeOnMainThread(() =>
         {
             _isPlaying = false;
-            PlayPauseButton.Text = "▶️ پخش";
-            PlayPauseButton.BackgroundColor = Colors.Green;
-            StatusLabel.Text = "توقف";
-            Position = 0;
+            StatusLabel.Text = "⏹️ متوقف";
+            UpdateVideoInfo();
         });
+        Logger.LogInfo("📱 SimpleVideoPlayer: Playback stopped");
     }
 
-    private void OnPlaybackEnded(object? sender, EventArgs e)
+    private void UpdateVideoInfo()
     {
-        MainThread.BeginInvokeOnMainThread(() =>
+        try
         {
-            _isPlaying = false;
-            PlayPauseButton.Text = "▶️ پخش";
-            PlayPauseButton.BackgroundColor = Colors.Green;
-            StatusLabel.Text = "پایان ویدیو";
-            Position = 0;
-        });
+            var state = _isPlaying ? "Playing" : "Stopped";
+            var info = $"🎬 SimpleVideoPlayer (MediaElement)\n" +
+                      $"⏱️ {videoPlayer.Duration:mm\\:ss} / {videoPlayer.Position:mm\\:ss}\n" +
+                      $"📊 {state}";
+            VideoInfoLabel.Text = info;
+            
+            AspectRatioLabel.Text = "📐 MediaElement (MP4/H.264 Best)";
+        }
+        catch (Exception ex)
+        {
+            VideoInfoLabel.Text = $"❌ Error: {ex.Message}";
+            AspectRatioLabel.Text = "📐 Unknown";
+        }
     }
 
     private void OnDurationChanged(object? sender, TimeSpan duration)
@@ -248,43 +262,8 @@ public partial class MainPage : ContentPage
             {
                 Logger.LogInfo($"User selected video: {result.FileName} at {result.FullPath}");
                 
-                // Check codec compatibility first
-                StatusLabel.Text = "در حال تحلیل کدک...";
-                var codecInfo = CodecChecker.CheckVideoCodec(result.FullPath);
-                
-                // Show codec warning if needed
-                if (!codecInfo.IsCompatible)
-                {
-                    StatusLabel.Text = $"⚠️ کدک مشکل‌ساز: {codecInfo.CodecName}";
-                    ConvertButton.IsVisible = true; // Show convert button
-                    
-                    bool shouldContinue = await DisplayAlert("هشدار کدک", 
-                        $"ویدیو با کدک {codecInfo.CodecName} ممکن است به‌درستی نمایش داده نشود.\n\n" +
-                        $"🎯 {codecInfo.RecommendedAction}\n\n" +
-                        "آیا می‌خواهید با این حال ادامه دهید؟", 
-                        "بله، ادامه بده", "خیر");
-                    
-                    if (!shouldContinue)
-                    {
-                        StatusLabel.Text = "انتخاب ویدیو لغو شد";
-                        return;
-                    }
-                }
-                else
-                {
-                    StatusLabel.Text = $"✅ کدک پشتیبانی شده: {codecInfo.CodecName}";
-                    ConvertButton.IsVisible = false; // Hide convert button
-                }
-                
-                // Analyze and load video
-                VideoAnalyzer.AnalyzeVideoFile(result.FullPath);
-                DebugHelper.LogVideoInfo($"Video selected: {result.FullPath}");
-                VideoUrl = result.FullPath;
-                StatusLabel.Text = $"🎬 LibVLC: {result.FileName}";
-                
-                // Give LibVLC time to initialize
-                await Task.Delay(1000);
-                Logger.LogInfo("📱 LibVLC: Video selection completed");
+                // Smart codec detection and player selection
+                SelectOptimalPlayerForVideo(result.FullPath, result.FileName);
             }
             else
             {
@@ -355,7 +334,7 @@ public partial class MainPage : ContentPage
             if (!_isUpdatingPosition)
             {
                 _isUpdatingPosition = true;
-                videoPlayer.SetPosition(e.NewValue);
+                videoPlayer.SeekTo(TimeSpan.FromSeconds(e.NewValue));
                 _isUpdatingPosition = false;
             }
         }
@@ -448,4 +427,369 @@ public partial class MainPage : ContentPage
             Logger.LogError($"Error in video conversion: {ex.Message}");
         }
     }
+
+    #region Smart Codec Detection and Player Selection
+
+    private void SelectOptimalPlayerForVideo(string videoPath, string fileName)
+    {
+        try
+        {
+            StatusLabel.Text = "🔍 در حال تحلیل کدک ویدیو...";
+            
+            // Analyze video codec
+            var codecInfo = CodecChecker.CheckVideoCodec(videoPath);
+            
+            Logger.LogInfo($"🔍 Codec Analysis Results:");
+            Logger.LogInfo($"   - File: {fileName}");
+            Logger.LogInfo($"   - Codec: {codecInfo.CodecName}");
+            Logger.LogInfo($"   - Profile: {codecInfo.Profile}");
+            Logger.LogInfo($"   - Pixel Format: {codecInfo.PixelFormat}");
+            Logger.LogInfo($"   - Dimensions: {codecInfo.Width}x{codecInfo.Height}");
+            Logger.LogInfo($"   - Compatible with MediaElement: {codecInfo.IsCompatible}");
+            
+            // Set video source
+            VideoUrl = videoPath;
+            
+            // Check if it's a problematic codec like x265/HEVC 10-bit
+            bool isProblematicCodec = IsProblematicCodec(codecInfo);
+            
+            if (isProblematicCodec)
+            {
+                // Use Windows Media Player for problematic codecs
+                _isUsingLibVLC = false;
+                UseWindowsMediaPlayer();
+                StatusLabel.Text = $"🎬 Windows Media Player: {fileName} (x265/HEVC)";
+                VideoInfoLabel.Text = $"🎬 Windows Media Player - {codecInfo.CodecName} (پخش خارجی)";
+                AspectRatioLabel.Text = $"📐 {codecInfo.Width}x{codecInfo.Height} | Universal Support";
+                ConvertButton.IsVisible = false;
+                Logger.LogInfo("✅ Using Windows Media Player for x265/HEVC codec");
+            }
+            else
+            {
+                // Use MediaElement for compatible codecs
+                _isUsingLibVLC = false;
+                UseMediaElementPlayer();
+                StatusLabel.Text = $"✅ MediaElement: {fileName}";
+                VideoInfoLabel.Text = $"🎬 MediaElement - {codecInfo.CodecName}";
+                ConvertButton.IsVisible = false;
+                AspectRatioLabel.Text = $"📐 {codecInfo.Width}x{codecInfo.Height} | {codecInfo.PixelFormat}";
+                Logger.LogInfo("✅ Using MediaElement Player for compatible codec");
+            }
+            
+            // Update video info
+            VideoAnalyzer.AnalyzeVideoFile(videoPath);
+            DebugHelper.LogVideoInfo($"Video selected: {videoPath}");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError($"Error in SelectOptimalPlayerForVideo: {ex.Message}", ex);
+            StatusLabel.Text = $"❌ خطا در تحلیل ویدیو: {ex.Message}";
+        }
+    }
+
+    private bool IsProblematicCodec(VideoCodecInfo codecInfo)
+    {
+        // Check for x265/HEVC codecs
+        if (codecInfo.CodecName?.ToLower().Contains("hevc") == true || 
+            codecInfo.CodecName?.ToLower().Contains("h265") == true ||
+            codecInfo.CodecName?.ToLower().Contains("x265") == true)
+        {
+            return true;
+        }
+        
+        // Check for 10-bit videos
+        if (codecInfo.PixelFormat?.Contains("10") == true)
+        {
+            return true;
+        }
+        
+        // Check for AV1
+        if (codecInfo.CodecName?.ToLower() == "av1")
+        {
+            return true;
+        }
+        
+        return false;
+    }
+
+    private void UseWindowsMediaPlayer()
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            try
+            {
+                // Hide other players
+                videoPlayer.IsVisible = false;
+                libVLCPlayer.IsVisible = false;
+                
+                // Show Windows Media Player
+                windowsPlayer.IsVisible = true;
+                
+                Logger.LogInfo("Switched to Windows Media Player");
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError($"Error switching to Windows Media Player: {ex.Message}");
+                // Fallback to MediaElement
+                UseMediaElementPlayer();
+            }
+        });
+    }
+
+    private void UseMediaElementPlayer()
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            try
+            {
+                // Hide other players
+                windowsPlayer.IsVisible = false;
+                libVLCPlayer.IsVisible = false;
+                
+                // Show MediaElement player
+                videoPlayer.IsVisible = true;
+                
+                Logger.LogInfo("Switched to MediaElement player");
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError($"Error switching to MediaElement player: {ex.Message}");
+                throw;
+            }
+        });
+    }
+
+    private bool ShouldUseLibVLC(VideoCodecInfo codecInfo, string fileName)
+    {
+        // Start with MediaElement for all files, only switch to LibVLC if absolutely necessary
+        
+        // Only use LibVLC for severely problematic codecs
+        if (codecInfo.CodecName?.ToLower() == "av1")
+        {
+            Logger.LogInfo("🔄 AV1 detected, using LibVLC");
+            return true;
+        }
+        
+        // For HEVC 10-bit specifically - try MediaElement first
+        if (codecInfo.CodecName?.ToLower().Contains("hevc") == true || 
+            codecInfo.CodecName?.ToLower().Contains("h265") == true)
+        {
+            if (codecInfo.PixelFormat?.Contains("10") == true)
+            {
+                Logger.LogInfo("ℹ️ HEVC 10-bit detected - trying MediaElement first, can switch to LibVLC if needed");
+                return false; // Try MediaElement first
+            }
+        }
+        
+        return false; // Use MediaElement for everything else
+    }
+
+    private void SwitchToLibVLC(string videoPath, string fileName, VideoCodecInfo codecInfo)
+    {
+        try
+        {
+            _isUsingLibVLC = true;
+            
+            // Hide MediaElement player and show LibVLC player
+            videoPlayer.IsVisible = false;
+            libVLCPlayer.IsVisible = true;
+            
+            // Set video source
+            VideoUrl = videoPath;
+            
+            StatusLabel.Text = $"🎬 LibVLC: {fileName}";
+            VideoInfoLabel.Text = $"🎬 LibVLC Player - {codecInfo.CodecName}";
+            AspectRatioLabel.Text = $"📐 {codecInfo.Width}x{codecInfo.Height} | {codecInfo.PixelFormat}";
+            
+            ConvertButton.IsVisible = false; // Hide convert button since LibVLC can handle it
+            
+            Logger.LogInfo("✅ Successfully switched to LibVLC Player");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError($"Error switching to LibVLC: {ex.Message}", ex);
+            StatusLabel.Text = $"❌ خطا در تغییر به LibVLC: {ex.Message}";
+        }
+    }
+
+    private void SwitchToMediaElement(string videoPath, string fileName, VideoCodecInfo codecInfo)
+    {
+        try
+        {
+            _isUsingLibVLC = false;
+            
+            // Hide LibVLC player and show MediaElement player
+            libVLCPlayer.IsVisible = false;
+            videoPlayer.IsVisible = true;
+            
+            // Set video source
+            VideoUrl = videoPath;
+            
+            StatusLabel.Text = $"🎬 MediaElement: {fileName}";
+            VideoInfoLabel.Text = $"🎬 MediaElement Player - {codecInfo.CodecName}";
+            AspectRatioLabel.Text = $"📐 {codecInfo.Width}x{codecInfo.Height} | {codecInfo.PixelFormat}";
+            
+            ConvertButton.IsVisible = false; // Hide convert button for compatible videos
+            
+            Logger.LogInfo("✅ Successfully switched to MediaElement Player");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError($"Error switching to MediaElement: {ex.Message}", ex);
+            StatusLabel.Text = $"❌ خطا در تغییر به MediaElement: {ex.Message}";
+        }
+    }
+
+    #endregion
+
+    #region LibVLC Event Handlers
+
+    private void OnLibVLCVideoLoaded(object? sender, EventArgs e)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            StatusLabel.Text = "✅ ویدیو با LibVLC بارگیری شد";
+            UpdateVideoInfo();
+        });
+        Logger.LogInfo("🎬 LibVLC: Video loaded successfully");
+    }
+
+    private void OnLibVLCVideoError(object? sender, string errorMessage)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            StatusLabel.Text = $"❌ خطای LibVLC: {errorMessage}";
+            VideoInfoLabel.Text = "❌ خطا در بارگیری ویدیو";
+            
+            // Suggest MediaElement as fallback
+            AspectRatioLabel.Text = "💡 در حال تلاش با MediaElement...";
+            
+            // Try falling back to MediaElement
+            if (_isUsingLibVLC)
+            {
+                _ = Task.Run(async () =>
+                {
+                    await Task.Delay(1000);
+                    await MainThread.InvokeOnMainThreadAsync(() =>
+                    {
+                        libVLCPlayer.IsVisible = false;
+                        videoPlayer.IsVisible = true;
+                        _isUsingLibVLC = false;
+                        StatusLabel.Text = "🔄 تلاش با MediaElement...";
+                    });
+                });
+            }
+        });
+        Logger.LogError($"🎬 LibVLC: {errorMessage}");
+    }
+
+    private void OnLibVLCPlaybackStarted(object? sender, EventArgs e)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            _isPlaying = true;
+            StatusLabel.Text = "▶️ در حال پخش (LibVLC)";
+            UpdateVideoInfo();
+        });
+        Logger.LogInfo("🎬 LibVLC: Playback started");
+    }
+
+    private void OnLibVLCPlaybackPaused(object? sender, EventArgs e)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            _isPlaying = false;
+            StatusLabel.Text = "⏸️ متوقف شده (LibVLC)";
+        });
+        Logger.LogInfo("🎬 LibVLC: Playback paused");
+    }
+
+    private void OnLibVLCPlaybackStopped(object? sender, EventArgs e)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            _isPlaying = false;
+            StatusLabel.Text = "⏹️ توقف (LibVLC)";
+        });
+        Logger.LogInfo("🎬 LibVLC: Playback stopped");
+    }
+
+    #endregion
+
+    #region Windows Media Player Event Handlers
+
+    private void OnWindowsPlayerVideoLoaded(object? sender, EventArgs e)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            StatusLabel.Text = "✅ ویدیو با Windows Media Player بارگیری شد";
+            UpdateWindowsPlayerVideoInfo();
+        });
+        Logger.LogInfo("🎬 Windows Media Player: Video loaded successfully");
+    }
+
+    private void OnWindowsPlayerVideoError(object? sender, string errorMessage)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            StatusLabel.Text = $"❌ خطا در Windows Media Player: {errorMessage}";
+            VideoInfoLabel.Text = "❌ خطا در پخش ویدیو";
+            
+            // Show convert button as fallback
+            ConvertButton.IsVisible = true;
+            AspectRatioLabel.Text = "💡 سعی کنید فایل را تبدیل کنید";
+        });
+        Logger.LogError($"🎬 Windows Media Player: {errorMessage}");
+    }
+
+    private void OnWindowsPlayerPlaybackStarted(object? sender, EventArgs e)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            _isPlaying = true;
+            StatusLabel.Text = "▶️ در حال پخش با Windows Media Player";
+            UpdateWindowsPlayerVideoInfo();
+        });
+        Logger.LogInfo("🎬 Windows Media Player: Playback started");
+    }
+
+    private void OnWindowsPlayerPlaybackPaused(object? sender, EventArgs e)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            _isPlaying = false;
+            StatusLabel.Text = "⏸️ متوقف شد";
+            UpdateWindowsPlayerVideoInfo();
+        });
+        Logger.LogInfo("🎬 Windows Media Player: Playback paused");
+    }
+
+    private void OnWindowsPlayerPlaybackStopped(object? sender, EventArgs e)
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            _isPlaying = false;
+            StatusLabel.Text = "⏹️ متوقف";
+            UpdateWindowsPlayerVideoInfo();
+        });
+        Logger.LogInfo("🎬 Windows Media Player: Playback stopped");
+    }
+
+    private void UpdateWindowsPlayerVideoInfo()
+    {
+        try
+        {
+            var state = _isPlaying ? "Playing" : "Stopped";
+            var info = $"🎬 Windows Media Player\n" +
+                      $"📊 {state}\n" +
+                      $"💽 Universal Codec Support";
+            VideoInfoLabel.Text = info;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError($"Error updating Windows Media Player video info: {ex.Message}", ex);
+        }
+    }
+
+    #endregion
 }
