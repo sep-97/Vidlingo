@@ -20,7 +20,7 @@
                                                  Volume="{Binding Volume}"
                                                  HorizontalOptions="Fill" 
                                                  VerticalOptions="Fill"
-                                                 IsVisible="True" />
+                                                 IsVisible="False" />
                     
                     <!-- MediaElement player - backup -->
                     <controls:SimpleVideoPlayer x:Name="videoPlayer" 
