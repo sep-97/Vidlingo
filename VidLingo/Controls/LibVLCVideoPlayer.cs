@@ -1,8 +1,8 @@
 using LibVLCSharp.Shared;
-using LibVLCSharp.MAUI;
 using Microsoft.Maui.Controls;
 using System;
 using System.IO;
+using System.Runtime.InteropServices;
 using VidLingo.Classes;
 
 namespace VidLingo.Controls
@@ -12,7 +12,7 @@ namespace VidLingo.Controls
         private LibVLC? _libVLC;
         private MediaPlayer? _mediaPlayer;
         private Media? _media;
-        private VideoView? _videoView;
+        private Grid? _videoContainer;
 
         public static readonly BindableProperty VideoSourceProperty =
             BindableProperty.Create(
@@ -148,31 +148,34 @@ namespace VidLingo.Controls
         {
             try
             {
-                // Use VideoView for proper video rendering
-                _videoView = new VideoView
+                // Create a Grid container for video rendering
+                _videoContainer = new Grid
                 {
-                    MediaPlayer = _mediaPlayer,
+                    BackgroundColor = Colors.Black,
                     HorizontalOptions = LayoutOptions.Fill,
-                    VerticalOptions = LayoutOptions.Fill,
-                    BackgroundColor = Colors.Black
+                    VerticalOptions = LayoutOptions.Fill
                 };
                 
-                Content = _videoView;
-                Logger.LogInfo("✅ VideoView created and attached to MediaPlayer");
+                Content = _videoContainer;
+                
+                Logger.LogInfo("✅ Video container created - will use platform-specific rendering");
+                
+                // Set hwnd will be done in platform handler after view is loaded
+                this.HandlerChanged += OnHandlerChangedForVideo;
             }
             catch (Exception ex)
             {
-                Logger.LogError($"❌ Failed to create VideoView: {ex.Message}");
+                Logger.LogError($"❌ Failed to create video surface: {ex.Message}");
                 
-                // Fallback to basic container
-                var videoContainer = new Border
+                // Fallback to error message
+                var errorContainer = new Border
                 {
                     BackgroundColor = Colors.Black,
                     HorizontalOptions = LayoutOptions.Fill,
                     VerticalOptions = LayoutOptions.Fill,
                     Content = new Label
                     {
-                        Text = $"❌ VideoView Error:\n{ex.Message}\n\nLibVLC may not support video rendering in this configuration.",
+                        Text = $"❌ Video Surface Error:\n{ex.Message}",
                         TextColor = Colors.Red,
                         HorizontalOptions = LayoutOptions.Center,
                         VerticalOptions = LayoutOptions.Center,
@@ -181,9 +184,76 @@ namespace VidLingo.Controls
                     }
                 };
                 
-                Content = videoContainer;
+                Content = errorContainer;
             }
         }
+        
+        private void OnHandlerChangedForVideo(object? sender, EventArgs e)
+        {
+            if (Handler?.PlatformView != null)
+            {
+                Logger.LogInfo("🎬 Platform view available, setting up video output");
+                
+                // Try to get native window handle for video rendering
+                try
+                {
+#if WINDOWS
+                    SetupWindowsVideoOutput();
+#else
+                    Logger.LogInfo("⚠️ Platform-specific video output not implemented for this platform");
+#endif
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError($"❌ Failed to setup platform video output: {ex.Message}");
+                }
+            }
+        }
+
+#if WINDOWS
+        [DllImport("user32.dll", SetLastError = true)]
+        private static extern IntPtr FindWindowEx(IntPtr parentHandle, IntPtr childAfter, string className, string windowTitle);
+
+        private void SetupWindowsVideoOutput()
+        {
+            try
+            {
+                if (_mediaPlayer == null || Handler?.PlatformView == null)
+                {
+                    Logger.LogInfo("⚠️ MediaPlayer or PlatformView is null");
+                    return;
+                }
+
+                // Get the native window handle
+                var platformView = Handler.PlatformView;
+                var hwnd = IntPtr.Zero;
+
+                // Try to get HWND from platform view
+                if (platformView is Microsoft.UI.Xaml.FrameworkElement element)
+                {
+                    // WinUI3 approach - get window handle
+                    var window = Microsoft.UI.Xaml.Window.Current;
+                    if (window != null)
+                    {
+                        var windowNative = WinRT.Interop.WindowNative.GetWindowHandle(window);
+                        Logger.LogInfo($"🎬 Got Window HWND: {windowNative}");
+                        
+                        // Set the window handle for LibVLC
+                        _mediaPlayer.Hwnd = windowNative;
+                        Logger.LogInfo("✅ Set HWND for LibVLC MediaPlayer");
+                    }
+                    else
+                    {
+                        Logger.LogInfo("⚠️ Could not get current window");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError($"❌ Failed to setup Windows video output: {ex.Message}");
+            }
+        }
+#endif
 
         private static void OnVideoSourceChanged(BindableObject bindable, object oldValue, object newValue)
         {

@@ -89,6 +89,9 @@ public partial class MainPage : ContentPage
             
             DebugHelper.LogVideoInfo("MainPage initialized with Smart Codec Detection");
             
+            // Log initial player visibility
+            Logger.LogInfo($"🎬 Initial Player Visibility: WindowsPlayer={windowsPlayer.IsVisible}, SimplePlayer={videoPlayer.IsVisible}, LibVLC={libVLCPlayer.IsVisible}");
+            
             // Don't auto-load test videos - let user select their own videos
             // _ = Task.Run(LoadTestVideoAsync);
             Logger.LogInfo("🎬 MainPage constructor completed successfully");
@@ -561,14 +564,43 @@ public partial class MainPage : ContentPage
             
             if (isProblematicCodec)
             {
-                // Use LibVLC for problematic codecs (HEVC 10-bit, VP9, AV1)
-                _isUsingLibVLC = true;
-                UseLibVLCPlayer();
-                StatusLabel.Text = $"🎬 LibVLC Player: {fileName} (x265/HEVC 10-bit)";
-                VideoInfoLabel.Text = $"🎬 LibVLC - {codecInfo.CodecName} ({codecInfo.Profile})";
-                AspectRatioLabel.Text = $"📐 {codecInfo.Width}x{codecInfo.Height} | {codecInfo.PixelFormat} | HW Accelerated";
+                // Auto-convert problematic codecs to H.264 (HEVC 10-bit, VP9, AV1)
+                Logger.LogInfo($"⚠️ Problematic codec detected: {codecInfo.CodecName} {codecInfo.Profile}");
+                Logger.LogInfo("🔄 Starting automatic conversion to H.264...");
+                
+                StatusLabel.Text = $"🔄 Converting {fileName} to compatible format...";
                 ConvertButton.IsVisible = false;
-                Logger.LogInfo($"✅ Using LibVLC Player for {codecInfo.CodecName} {codecInfo.Profile} - Full hardware acceleration enabled");
+                
+                // Run conversion in background
+                _ = Task.Run(async () =>
+                {
+                    var convertedPath = await AutoConvertVideo(videoPath);
+                    
+                    if (!string.IsNullOrEmpty(convertedPath) && File.Exists(convertedPath))
+                    {
+                        // Load the converted file
+                        await MainThread.InvokeOnMainThreadAsync(() =>
+                        {
+                            VideoUrl = convertedPath;
+                            _isUsingLibVLC = false;
+                            UseMediaElementPlayer();
+                            StatusLabel.Text = $"✅ Playing converted: {Path.GetFileName(convertedPath)}";
+                            VideoInfoLabel.Text = $"🎬 MediaElement - H.264 (Converted from {codecInfo.CodecName})";
+                            AspectRatioLabel.Text = $"📐 {codecInfo.Width}x{codecInfo.Height} | Converted to yuv420p";
+                            Logger.LogInfo("✅ Playing converted H.264 file with MediaElement");
+                        });
+                    }
+                    else
+                    {
+                        await MainThread.InvokeOnMainThreadAsync(() =>
+                        {
+                            StatusLabel.Text = "❌ Conversion failed - please try another file";
+                            Logger.LogError("❌ Video conversion failed");
+                        });
+                    }
+                });
+                
+                return; // Exit early for conversion
             }
             else
             {
@@ -632,6 +664,7 @@ public partial class MainPage : ContentPage
                 libVLCPlayer.IsVisible = true;
                 
                 Logger.LogInfo("✅ Switched to LibVLC Player with VideoView and Hardware Acceleration");
+                Logger.LogInfo($"🎬 Player Visibility After Switch: WindowsPlayer={windowsPlayer.IsVisible}, SimplePlayer={videoPlayer.IsVisible}, LibVLC={libVLCPlayer.IsVisible}");
             }
             catch (Exception ex)
             {
@@ -655,7 +688,8 @@ public partial class MainPage : ContentPage
                 // Show Windows Media Player
                 windowsPlayer.IsVisible = true;
                 
-                Logger.LogInfo("Switched to Windows Media Player");
+                Logger.LogInfo("✅ Switched to Windows Media Player");
+                Logger.LogInfo($"🎬 Player Visibility After Switch: WindowsPlayer={windowsPlayer.IsVisible}, SimplePlayer={videoPlayer.IsVisible}, LibVLC={libVLCPlayer.IsVisible}");
             }
             catch (Exception ex)
             {
@@ -679,7 +713,8 @@ public partial class MainPage : ContentPage
                 // Show MediaElement player
                 videoPlayer.IsVisible = true;
                 
-                Logger.LogInfo("Switched to MediaElement player");
+                Logger.LogInfo("✅ Switched to MediaElement player");
+                Logger.LogInfo($"🎬 Player Visibility After Switch: WindowsPlayer={windowsPlayer.IsVisible}, SimplePlayer={videoPlayer.IsVisible}, LibVLC={libVLCPlayer.IsVisible}");
             }
             catch (Exception ex)
             {
