@@ -285,11 +285,25 @@ public partial class MainPage : ContentPage
         {
             if (_isPlaying)
             {
-                videoPlayer.Pause();
+                if (_isUsingLibVLC)
+                {
+                    libVLCPlayer.Pause();
+                }
+                else
+                {
+                    videoPlayer.Pause();
+                }
             }
             else
             {
-                videoPlayer.Play();
+                if (_isUsingLibVLC)
+                {
+                    libVLCPlayer.Play();
+                }
+                else
+                {
+                    videoPlayer.Play();
+                }
             }
         }
         catch (Exception ex)
@@ -304,7 +318,14 @@ public partial class MainPage : ContentPage
     {
         try
         {
-            videoPlayer.Stop();
+            if (_isUsingLibVLC)
+            {
+                libVLCPlayer.Stop();
+            }
+            else
+            {
+                videoPlayer.Stop();
+            }
         }
         catch (Exception ex)
         {
@@ -319,7 +340,15 @@ public partial class MainPage : ContentPage
         try
         {
             Volume = e.NewValue;
-            videoPlayer.Volume = e.NewValue;
+            
+            if (_isUsingLibVLC)
+            {
+                libVLCPlayer.Volume = e.NewValue;
+            }
+            else
+            {
+                videoPlayer.Volume = e.NewValue;
+            }
         }
         catch (Exception ex)
         {
@@ -334,7 +363,21 @@ public partial class MainPage : ContentPage
             if (!_isUpdatingPosition)
             {
                 _isUpdatingPosition = true;
-                videoPlayer.SeekTo(TimeSpan.FromSeconds(e.NewValue));
+                
+                if (_isUsingLibVLC)
+                {
+                    // LibVLC uses normalized position (0.0 to 1.0)
+                    if (libVLCPlayer.Duration.TotalSeconds > 0)
+                    {
+                        double normalizedPosition = e.NewValue / libVLCPlayer.Duration.TotalSeconds;
+                        libVLCPlayer.SetPosition(normalizedPosition);
+                    }
+                }
+                else
+                {
+                    videoPlayer.SeekTo(TimeSpan.FromSeconds(e.NewValue));
+                }
+                
                 _isUpdatingPosition = false;
             }
         }
@@ -383,6 +426,69 @@ public partial class MainPage : ContentPage
         {
             StatusLabel.Text = $"خطا در تبدیل: {ex.Message}";
             Logger.LogError($"Conversion error: {ex.Message}");
+        }
+    }
+
+    private async Task<string> AutoConvertVideo(string inputFile)
+    {
+        try
+        {
+            var outputFile = Path.Combine(Path.GetDirectoryName(inputFile)!, 
+                Path.GetFileNameWithoutExtension(inputFile) + "_h264_converted.mp4");
+            
+            // Check if already converted
+            if (File.Exists(outputFile))
+            {
+                Logger.LogInfo($"✅ Converted file already exists: {outputFile}");
+                return outputFile;
+            }
+            
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                StatusLabel.Text = "🔄 Converting HEVC 10-bit to H.264... Please wait";
+            });
+            
+            var ffmpegPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "FFmpeg", "ffmpeg.exe");
+            
+            // Fast conversion settings - good quality, faster speed
+            var startInfo = new ProcessStartInfo
+            {
+                FileName = ffmpegPath,
+                Arguments = $"-i \"{inputFile}\" -c:v libx264 -crf 20 -preset faster -pix_fmt yuv420p -c:a copy -y \"{outputFile}\"",
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true
+            };
+
+            Logger.LogInfo($"🔄 Auto-converting: {Path.GetFileName(inputFile)} → H.264");
+
+            using (var process = Process.Start(startInfo))
+            {
+                if (process != null)
+                {
+                    await process.WaitForExitAsync();
+                    
+                    if (process.ExitCode == 0 && File.Exists(outputFile))
+                    {
+                        Logger.LogInfo($"✅ Conversion successful: {outputFile}");
+                        return outputFile;
+                    }
+                    else
+                    {
+                        var error = await process.StandardError.ReadToEndAsync();
+                        Logger.LogError($"❌ FFmpeg conversion failed: {error}");
+                        return string.Empty;
+                    }
+                }
+            }
+            
+            return string.Empty;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError($"❌ Error in auto-conversion: {ex.Message}");
+            return string.Empty;
         }
     }
 
@@ -455,14 +561,14 @@ public partial class MainPage : ContentPage
             
             if (isProblematicCodec)
             {
-                // Use Windows Media Player for problematic codecs
-                _isUsingLibVLC = false;
-                UseWindowsMediaPlayer();
-                StatusLabel.Text = $"🎬 Windows Media Player: {fileName} (x265/HEVC)";
-                VideoInfoLabel.Text = $"🎬 Windows Media Player - {codecInfo.CodecName} (پخش خارجی)";
-                AspectRatioLabel.Text = $"📐 {codecInfo.Width}x{codecInfo.Height} | Universal Support";
+                // Use LibVLC for problematic codecs (HEVC 10-bit, VP9, AV1)
+                _isUsingLibVLC = true;
+                UseLibVLCPlayer();
+                StatusLabel.Text = $"🎬 LibVLC Player: {fileName} (x265/HEVC 10-bit)";
+                VideoInfoLabel.Text = $"🎬 LibVLC - {codecInfo.CodecName} ({codecInfo.Profile})";
+                AspectRatioLabel.Text = $"📐 {codecInfo.Width}x{codecInfo.Height} | {codecInfo.PixelFormat} | HW Accelerated";
                 ConvertButton.IsVisible = false;
-                Logger.LogInfo("✅ Using Windows Media Player for x265/HEVC codec");
+                Logger.LogInfo($"✅ Using LibVLC Player for {codecInfo.CodecName} {codecInfo.Profile} - Full hardware acceleration enabled");
             }
             else
             {
@@ -510,6 +616,30 @@ public partial class MainPage : ContentPage
         }
         
         return false;
+    }
+
+    private void UseLibVLCPlayer()
+    {
+        MainThread.BeginInvokeOnMainThread(() =>
+        {
+            try
+            {
+                // Hide other players
+                videoPlayer.IsVisible = false;
+                windowsPlayer.IsVisible = false;
+                
+                // Show LibVLC player
+                libVLCPlayer.IsVisible = true;
+                
+                Logger.LogInfo("✅ Switched to LibVLC Player with VideoView and Hardware Acceleration");
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError($"❌ Error switching to LibVLC Player: {ex.Message}");
+                // Fallback to MediaElement
+                UseMediaElementPlayer();
+            }
+        });
     }
 
     private void UseWindowsMediaPlayer()

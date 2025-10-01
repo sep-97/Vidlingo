@@ -31,14 +31,14 @@
                                                  VerticalOptions="Fill"
                                                  IsVisible="False" />
                     
-                    <!-- LibVLC player - hidden -->
-                    <controls:LibVLCNativeVideoPlayer x:Name="libVLCPlayer"
-                                                      BackgroundColor="Black"
-                                                      VideoSource="{Binding VideoUrl}"
-                                                      Volume="{Binding Volume}"
-                                                      HorizontalOptions="Fill"
-                                                      VerticalOptions="Fill"
-                                                      IsVisible="False" />
+                    <!-- LibVLC player with VideoView - for HEVC 10-bit support -->
+                    <controls:LibVLCVideoPlayer x:Name="libVLCPlayer"
+                                                BackgroundColor="Black"
+                                                VideoSource="{Binding VideoUrl}"
+                                                Volume="{Binding Volume}"
+                                                HorizontalOptions="Fill"
+                                                VerticalOptions="Fill"
+                                                IsVisible="False" />
                 </Grid>
             </ScrollView>
             

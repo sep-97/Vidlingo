@@ -1,4 +1,5 @@
 using LibVLCSharp.Shared;
+using LibVLCSharp.MAUI;
 using Microsoft.Maui.Controls;
 using System;
 using System.IO;
@@ -11,6 +12,7 @@ namespace VidLingo.Controls
         private LibVLC? _libVLC;
         private MediaPlayer? _mediaPlayer;
         private Media? _media;
+        private VideoView? _videoView;
 
         public static readonly BindableProperty VideoSourceProperty =
             BindableProperty.Create(
@@ -60,21 +62,49 @@ namespace VidLingo.Controls
                 Logger.LogInfo("🎬 Initializing LibVLC Video Player (Full Video Rendering)");
                 
                 Core.Initialize();
+                Logger.LogInfo("🎬 LibVLC Core initialized");
                 
-                // Configure LibVLC for embedded video rendering
+                // Configure LibVLC with optimized settings for HEVC 10-bit
                 var libVlcOptions = new string[]
                 {
-                    "--intf=dummy",           // No interface
-                    "--no-video-title-show", // Don't show video title
-                    "--no-osd",              // No on-screen display
-                    "--disable-screensaver", // Don't disable screensaver
-                    "--no-video-deco",       // No window decoration
-                    "--embedded-video",      // Enable embedded video
-                    "--win32-hwnd=0"        // Will be set dynamically
+                    "--intf=dummy",                    // No interface
+                    "--no-video-title-show",          // Don't show video title
+                    "--no-osd",                       // No on-screen display
+                    "--disable-screensaver",          // Don't disable screensaver
+                    "--no-video-deco",                // No window decoration
+                    
+                    // Hardware acceleration
+                    "--avcodec-hw=any",               // Enable HW acceleration for all codecs
+                    "--ffmpeg-hw",                    // Enable FFmpeg HW acceleration
+                    
+                    // Video output - try multiple options
+                    "--vout=direct3d11,directdraw,win32", // Multiple fallback video outputs
+                    
+                    // Codec settings
+                    "--avcodec-threads=0",            // Auto-detect optimal thread count
+                    "--codec=avcodec,all",            // Use avcodec for all formats
+                    
+                    // Performance
+                    "--network-caching=1000",
+                    "--file-caching=300",
+                    "--live-caching=300",
+                    "--clock-jitter=0",
+                    "--clock-synchro=0",
+                    
+                    // Video rendering
+                    "--video-on-top",                 // Keep video on top
+                    "--no-skip-frames",               // Don't skip frames
+                    "--no-drop-late-frames",          // Don't drop late frames
+                    
+                    // Debug
+                    "--verbose=2"                     // More verbose logging
                 };
                 
                 _libVLC = new LibVLC(libVlcOptions);
+                Logger.LogInfo($"✅ LibVLC instance created with {libVlcOptions.Length} options");
+                
                 _mediaPlayer = new MediaPlayer(_libVLC);
+                Logger.LogInfo("✅ MediaPlayer instance created");
                 
                 // Subscribe to events
                 _mediaPlayer.Playing += OnPlaying;
@@ -83,6 +113,9 @@ namespace VidLingo.Controls
                 _mediaPlayer.LengthChanged += OnLengthChanged;
                 _mediaPlayer.PositionChanged += OnPositionChanged;
                 _mediaPlayer.EncounteredError += OnError;
+                _mediaPlayer.ESAdded += OnESAdded;           // Track audio/video streams
+                _mediaPlayer.ESSelected += OnESSelected;     // Track selected streams
+                _mediaPlayer.Vout += OnVout;                 // Track video output
                 
                 // Set initial volume
                 _mediaPlayer.Volume = (int)(Volume * 100);
@@ -113,24 +146,43 @@ namespace VidLingo.Controls
 
         private void CreateVideoSurface()
         {
-            // Create a Border as video container
-            var videoContainer = new Border
+            try
             {
-                BackgroundColor = Colors.Black,
-                HorizontalOptions = LayoutOptions.Fill,
-                VerticalOptions = LayoutOptions.Fill,
-                Content = new Label
+                // Use VideoView for proper video rendering
+                _videoView = new VideoView
                 {
-                    Text = "🎬 LibVLC Video Player\n🎥 Ready for all video formats\n📺 HEVC, H.264, VP9, AV1, etc.",
-                    TextColor = Colors.White,
-                    HorizontalOptions = LayoutOptions.Center,
-                    VerticalOptions = LayoutOptions.Center,
-                    HorizontalTextAlignment = TextAlignment.Center,
-                    FontSize = 14
-                }
-            };
-            
-            Content = videoContainer;
+                    MediaPlayer = _mediaPlayer,
+                    HorizontalOptions = LayoutOptions.Fill,
+                    VerticalOptions = LayoutOptions.Fill,
+                    BackgroundColor = Colors.Black
+                };
+                
+                Content = _videoView;
+                Logger.LogInfo("✅ VideoView created and attached to MediaPlayer");
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError($"❌ Failed to create VideoView: {ex.Message}");
+                
+                // Fallback to basic container
+                var videoContainer = new Border
+                {
+                    BackgroundColor = Colors.Black,
+                    HorizontalOptions = LayoutOptions.Fill,
+                    VerticalOptions = LayoutOptions.Fill,
+                    Content = new Label
+                    {
+                        Text = $"❌ VideoView Error:\n{ex.Message}\n\nLibVLC may not support video rendering in this configuration.",
+                        TextColor = Colors.Red,
+                        HorizontalOptions = LayoutOptions.Center,
+                        VerticalOptions = LayoutOptions.Center,
+                        HorizontalTextAlignment = TextAlignment.Center,
+                        FontSize = 12
+                    }
+                };
+                
+                Content = videoContainer;
+            }
         }
 
         private static void OnVideoSourceChanged(BindableObject bindable, object oldValue, object newValue)
@@ -177,13 +229,29 @@ namespace VidLingo.Controls
                 _media?.Dispose();
                 _media = new Media(_libVLC, source, FromType.FromPath);
                 
+                // Add media options for better codec support
+                _media.AddOption(":avcodec-hw=any");           // Hardware acceleration
+                _media.AddOption(":no-audio-time-stretch");    // Better A/V sync
+                _media.AddOption(":clock-jitter=0");           // Reduce jitter
+                _media.AddOption(":clock-synchro=0");          // Better sync
+                
+                // Enable specific codec support
+                _media.AddOption(":codec=avcodec");
+                _media.AddOption(":avcodec-threads=0");        // Auto thread count
+                
                 // Set media to player
                 if (_media != null && _mediaPlayer != null)
                 {
                     _mediaPlayer.Media = _media;
+                    
+                    // Ensure video output is enabled
+                    if (_mediaPlayer.VideoTrackCount == 0)
+                    {
+                        Logger.LogInfo("⚠️ No video tracks detected initially");
+                    }
                 }
                 
-                Logger.LogInfo("✅ Video loaded successfully in LibVLC");
+                Logger.LogInfo("✅ Video loaded successfully in LibVLC with enhanced codec support");
                 VideoLoaded?.Invoke(this, EventArgs.Empty);
             }
             catch (Exception ex)
@@ -306,6 +374,41 @@ namespace VidLingo.Controls
             {
                 Logger.LogError("❌ LibVLC: Playback error occurred");
                 ErrorOccurred?.Invoke(this, "LibVLC playback error");
+            });
+        }
+
+        private void OnESAdded(object? sender, MediaPlayerESAddedEventArgs e)
+        {
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                var trackType = e.Type == TrackType.Audio ? "Audio" : 
+                               e.Type == TrackType.Video ? "Video" : 
+                               e.Type == TrackType.Text ? "Subtitle" : "Unknown";
+                Logger.LogInfo($"🎬 LibVLC: {trackType} track added (ID: {e.Id})");
+            });
+        }
+
+        private void OnESSelected(object? sender, MediaPlayerESSelectedEventArgs e)
+        {
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                var trackType = e.Type == TrackType.Audio ? "Audio" : 
+                               e.Type == TrackType.Video ? "Video" : 
+                               e.Type == TrackType.Text ? "Subtitle" : "Unknown";
+                Logger.LogInfo($"✅ LibVLC: {trackType} track selected (ID: {e.Id})");
+            });
+        }
+
+        private void OnVout(object? sender, MediaPlayerVoutEventArgs e)
+        {
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                Logger.LogInfo($"📺 LibVLC: Video output initialized (Count: {e.Count})");
+                if (e.Count == 0)
+                {
+                    Logger.LogError("⚠️ LibVLC: No video output! This may cause black screen.");
+                    ErrorOccurred?.Invoke(this, "No video output - codec may not be supported");
+                }
             });
         }
 
