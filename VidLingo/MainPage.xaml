@@ -97,6 +97,11 @@
                             TextColor="White" 
                             Padding="15,8"
                             IsVisible="False" />
+                    <Button Text="🔍 دیباگ" 
+                            Clicked="OnDebugInfoClicked" 
+                            BackgroundColor="Purple" 
+                            TextColor="White" 
+                            Padding="15,8" />
                 </HorizontalStackLayout>
                 
                 <!-- Playback Controls -->

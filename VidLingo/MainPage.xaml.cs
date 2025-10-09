@@ -543,60 +543,28 @@ public partial class MainPage : ContentPage
     {
         try
         {
-            StatusLabel.Text = "🔍 در حال تحلیل کدک ویدیو...";
-            
-            // Analyze video codec
-            var codecInfo = CodecChecker.CheckVideoCodec(videoPath);
-            
-            Logger.LogInfo($"🔍 Codec Analysis Results:");
-            Logger.LogInfo($"   - File: {fileName}");
-            Logger.LogInfo($"   - Codec: {codecInfo.CodecName}");
-            Logger.LogInfo($"   - Profile: {codecInfo.Profile}");
-            Logger.LogInfo($"   - Pixel Format: {codecInfo.PixelFormat}");
-            Logger.LogInfo($"   - Dimensions: {codecInfo.Width}x{codecInfo.Height}");
-            Logger.LogInfo($"   - Compatible with MediaElement: {codecInfo.IsCompatible}");
-            
-            // Set video source
+            Logger.LogInfo("� Forcing LibVLC for all videos as requested.");
+
+            // 1. Set the video source
             VideoUrl = videoPath;
-            
-            // Check if it's a problematic codec like x265/HEVC 10-bit
-            bool isProblematicCodec = IsProblematicCodec(codecInfo);
-            
-            if (isProblematicCodec)
-            {
-                // Use LibVLC for problematic codecs like HEVC 10-bit
-                Logger.LogInfo($"⚠️ Problematic codec detected: {codecInfo.CodecName} {codecInfo.Profile}");
-                Logger.LogInfo("✅ Switching to LibVLC Player as per HEVC_10BIT_FIX.md");
-                
-                StatusLabel.Text = $"🎬 Using LibVLC for: {fileName}";
-                _isUsingLibVLC = true;
-                UseLibVLCPlayer();
-                
-                // Update UI
-                VideoInfoLabel.Text = $"🎬 LibVLC Player - {codecInfo.CodecName}";
-                AspectRatioLabel.Text = $"📐 {codecInfo.Width}x{codecInfo.Height} | {codecInfo.PixelFormat}";
-                Logger.LogInfo($"✅ Switched to LibVLC for {codecInfo.CodecName}");
-            }
-            else
-            {
-                // Use MediaElement for compatible codecs
-                _isUsingLibVLC = false;
-                UseMediaElementPlayer();
-                StatusLabel.Text = $"✅ MediaElement: {fileName}";
-                VideoInfoLabel.Text = $"🎬 MediaElement - {codecInfo.CodecName}";
-                ConvertButton.IsVisible = false;
-                AspectRatioLabel.Text = $"📐 {codecInfo.Width}x{codecInfo.Height} | {codecInfo.PixelFormat}";
-                Logger.LogInfo("✅ Using MediaElement Player for compatible codec");
-            }
-            
-            // Update video info
-            VideoAnalyzer.AnalyzeVideoFile(videoPath);
-            DebugHelper.LogVideoInfo($"Video selected: {videoPath}");
+
+            // 2. Set the flag to indicate LibVLC is in use
+            _isUsingLibVLC = true;
+
+            // 3. Activate the LibVLC player
+            UseLibVLCPlayer();
+
+            // 4. Update UI labels
+            StatusLabel.Text = $"🎬 LibVLC: {fileName}";
+            VideoInfoLabel.Text = "🎬 LibVLC Player (Forced)";
+            AspectRatioLabel.Text = string.Empty; // Clear old info
+
+            Logger.LogInfo($"✅ Forced switch to LibVLC for: {fileName}");
         }
         catch (Exception ex)
         {
-            Logger.LogError($"Error in SelectOptimalPlayerForVideo: {ex.Message}", ex);
-            StatusLabel.Text = $"❌ خطا در تحلیل ویدیو: {ex.Message}";
+            Logger.LogError($"Error in forced LibVLC playback: {ex.Message}", ex);
+            StatusLabel.Text = $"❌ خطا در اجرای ویدیو با LibVLC: {ex.Message}";
         }
     }
 
@@ -928,6 +896,46 @@ public partial class MainPage : ContentPage
         catch (Exception ex)
         {
             Logger.LogError($"Error updating Windows Media Player video info: {ex.Message}", ex);
+        }
+    }
+
+    #endregion
+
+    #region Debug Methods
+
+    private async void OnDebugInfoClicked(object sender, EventArgs e)
+    {
+        try
+        {
+            var debugInfo = new System.Text.StringBuilder();
+            debugInfo.AppendLine("🔍 اطلاعات دیباگ:");
+            debugInfo.AppendLine();
+            debugInfo.AppendLine($"📹 وضعیت پخش:");
+            debugInfo.AppendLine($"   - در حال پخش: {_isPlaying}");
+            debugInfo.AppendLine($"   - از LibVLC استفاده می‌شود: {_isUsingLibVLC}");
+            debugInfo.AppendLine($"   - URL ویدیو: {VideoUrl}");
+            debugInfo.AppendLine();
+            
+            debugInfo.AppendLine($"🎛️ وضعیت پلیرها:");
+            debugInfo.AppendLine($"   - SimpleVideoPlayer نمایش داده می‌شود: {videoPlayer.IsVisible}");
+            debugInfo.AppendLine($"   - WindowsVideoPlayer نمایش داده می‌شود: {windowsPlayer.IsVisible}");
+            debugInfo.AppendLine($"   - LibVLCVideoPlayer نمایش داده می‌شود: {libVLCPlayer.IsVisible}");
+            debugInfo.AppendLine();
+
+            if (_isUsingLibVLC && libVLCPlayer.IsVisible)
+            {
+                debugInfo.AppendLine("📊 اطلاعات LibVLC:");
+                var libVlcInfo = libVLCPlayer.GetDiagnosticInfo();
+                debugInfo.AppendLine(libVlcInfo);
+            }
+
+            Logger.LogInfo(debugInfo.ToString());
+            await DisplayAlert("اطلاعات دیباگ", debugInfo.ToString(), "تمام");
+        }
+        catch (Exception ex)
+        {
+            Logger.LogError($"Error getting debug info: {ex.Message}", ex);
+            await DisplayAlert("خطا", $"خطا در دریافت اطلاعات دیباگ: {ex.Message}", "تمام");
         }
     }
 
