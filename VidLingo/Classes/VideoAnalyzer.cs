@@ -185,15 +185,23 @@ namespace VidLingo.Classes
                         {
                             profile = prof.GetString() ?? "unknown";
                         }
-                        if (stream.TryGetProperty("bits_per_raw_sample", out var bits))
+                        if (stream.TryGetProperty("pix_fmt", out var pixFmt))
                         {
-                            bitDepth = bits.GetInt32();
+                            var fmt = pixFmt.GetString()?.ToLower() ?? "";
+                            if (fmt.Contains("yuv420p10")) bitDepth = 10;
+                            else if (fmt.Contains("yuv420p12")) bitDepth = 12;
+                            else if (fmt.Contains("yuv422p10")) bitDepth = 10;
+                            else if (fmt.Contains("yuv422p12")) bitDepth = 12;
+                            else if (fmt.Contains("yuv444p10")) bitDepth = 10;
+                            else if (fmt.Contains("yuv444p12")) bitDepth = 12;
                         }
-                        else if (stream.TryGetProperty("pix_fmt", out var pixFmt))
+                        
+                        if (bitDepth == 8 && stream.TryGetProperty("bits_per_raw_sample", out var bits))
                         {
-                            var fmt = pixFmt.GetString();
-                            if (fmt?.Contains("10") == true) bitDepth = 10;
-                            else if (fmt?.Contains("12") == true) bitDepth = 12;
+                            if (int.TryParse(bits.GetString(), out var parsedBits))
+                            {
+                                bitDepth = parsedBits;
+                            }
                         }
                     }
                     else if (codecType == "audio")

@@ -87,7 +87,7 @@ namespace VidLingo.Controls
                     Logger.LogInfo($"⚠️ VLC plugins directory not found at: {vlcPluginsDir}");
                 }
 
-                // Configure LibVLC with optimized settings for HEVC 10-bit
+                // Configure LibVLC with optimized settings for HEVC 10-bit and problematic codecs
                 var libVlcOptions = new string[]
                 {
                     "--intf=dummy",                    // No interface
@@ -99,17 +99,19 @@ namespace VidLingo.Controls
                     // Explicit plugin path (if available)
                     Directory.Exists(vlcPluginsDir) ? $"--plugin-path={vlcPluginsDir}" : string.Empty,
 
-                    // Hardware acceleration
-                    "--avcodec-hw=any",               // Enable HW acceleration for all codecs
+                    // Hardware acceleration - CRITICAL for modern codecs
+                    "--avcodec-hw=d3d11va",           // Use D3D11 video acceleration (better than "any")
                     "--ffmpeg-hw",                    // Enable FFmpeg HW acceleration
-                    "--no-d3d11va-zero-copy",         // Avoid zero-copy issues causing black screen
+                    "--no-avcodec-hurry-up",          // Don't skip frames for quality
                     
-                    // Video output - try multiple options
-                    "--vout=direct3d11",              // Prefer D3D11 for WinUI3
+                    // Video output - CRITICAL for preventing black screen
+                    "--vout=direct3d11,win32",        // Try D3D11 first, fallback to win32
+                    "--direct3d11-hw-blending",       // Enable hardware blending
                     
-                    // Codec settings
+                    // Codec settings - Enhanced for 10-bit support
                     "--avcodec-threads=0",            // Auto-detect optimal thread count
                     "--codec=avcodec,all",            // Use avcodec for all formats
+                    "--avcodec-fast",                 // Enable fast decoding
                     
                     // Performance
                     "--network-caching=1000",
@@ -118,10 +120,18 @@ namespace VidLingo.Controls
                     "--clock-jitter=0",
                     "--clock-synchro=0",
                     
-                    // Video rendering
+                    // Video rendering - CRITICAL fixes
                     "--video-on-top",                 // Keep video on top
                     "--no-skip-frames",               // Don't skip frames
                     "--no-drop-late-frames",          // Don't drop late frames
+                    "--swscale-mode=2",               // High quality scaling
+                    
+                    // Color space and chroma - CRITICAL for 10-bit
+                    "--vout-filter=",                 // No video filters that might interfere
+                    "--sout-transcode-vcodec=h264",   // Fallback transcode codec
+                    
+                    // Audio/Video sync
+                    "--audio-desync=0",               // Perfect A/V sync
                     
                     // Debug
                     "--verbose=2"                     // More verbose logging
@@ -286,16 +296,24 @@ namespace VidLingo.Controls
                 _media?.Dispose();
                 _media = new Media(_libVLC, source, FromType.FromPath);
                 
-                // Apply codec-specific optimizations
+                // Apply codec-specific optimizations with better hardware acceleration
                 if (isModernCodec || isHighBitDepth)
                 {
-                    // For modern/high-bit codecs, prefer software decoding initially
-                    _media.AddOption(":avcodec-hw=none");     // Force software decoding for compatibility
-                    Logger.LogInfo("⚙️ Using software decoding for modern/high-bit codec");
+                    // For modern/high-bit codecs, use D3D11 hardware acceleration
+                    if (!_forceSoftwareDecode)
+                    {
+                        _media.AddOption(":avcodec-hw=d3d11va");  // Try D3D11 HW acceleration first
+                        Logger.LogInfo("⚙️ Using D3D11 hardware acceleration for modern/high-bit codec");
+                    }
+                    else
+                    {
+                        _media.AddOption(":avcodec-hw=none");     // Fallback to software decoding
+                        Logger.LogInfo("⚙️ Using software decoding (fallback)");
+                    }
                 }
                 else
                 {
-                    _media.AddOption(":avcodec-hw=any");      // Hardware acceleration for standard codecs
+                    _media.AddOption(":avcodec-hw=d3d11va");      // Hardware acceleration for standard codecs
                 }
                 
                 _media.AddOption(":no-audio-time-stretch");    // Better A/V sync
@@ -303,30 +321,48 @@ namespace VidLingo.Controls
                 _media.AddOption(":clock-synchro=0");          // Better sync
                 _media.AddOption(":no-d3d11va-zero-copy");     // Avoid zero-copy issues causing black screen
                 
-                // Codec-specific options
+                // Codec-specific options with enhanced chroma handling
                 if (videoCodec.ToLower() == "hevc" || videoCodec.ToLower() == "h265")
                 {
-                    _media.AddOption(":hevc-force-rext=1");    // Force HEVC range extensions for 10-bit
                     if (isHighBitDepth)
                     {
-                        _media.AddOption(":chroma=RV32");     // Force RGBA output for 10-bit HEVC
+                        // For 10-bit HEVC, use specific color conversion
+                        if (_forceChromaRV32)
+                        {
+                            _media.AddOption(":avcodec-vismv=RV32");  // Force RV32 chroma for compatibility
+                            Logger.LogInfo("⚙️ Forcing RV32 chroma for HEVC 10-bit");
+                        }
+                        else
+                        {
+                            _media.AddOption(":swscale-mode=2");      // High quality scaling
+                        }
                         Logger.LogInfo("⚙️ Applied HEVC 10-bit specific options");
+                    }
+                    else
+                    {
+                        Logger.LogInfo("⚙️ Applied HEVC 8-bit options (standard)");
                     }
                 }
                 else if (videoCodec.ToLower() == "av1")
                 {
-                    _media.AddOption(":av1-force-rext=1");     // Force AV1 range extensions
-                    _media.AddOption(":chroma=RV32");         // Force RGBA for AV1 compatibility
+                    // AV1 codec options
+                    if (isHighBitDepth)
+                    {
+                        _media.AddOption(":swscale-mode=2");      // High quality scaling for 10-bit
+                    }
                     Logger.LogInfo("⚙️ Applied AV1 specific options");
                 }
                 else if (videoCodec.ToLower() == "vp9")
                 {
-                    _media.AddOption(":vp9-force-rext=1");     // Force VP9 range extensions
                     if (isHighBitDepth)
                     {
-                        _media.AddOption(":chroma=RV32");     // Force RGBA for VP9 10-bit
+                        _media.AddOption(":swscale-mode=2");      // High quality scaling for VP9 10-bit
+                        Logger.LogInfo("⚙️ Applied VP9 10-bit specific options");
                     }
-                    Logger.LogInfo("⚙️ Applied VP9 specific options");
+                    else
+                    {
+                        Logger.LogInfo("⚙️ Applied VP9 8-bit options (standard)");
+                    }
                 }
                 
                 // Additional options for better codec support
@@ -597,7 +633,7 @@ namespace VidLingo.Controls
                     if (!_forceChromaRV32 && _currentSource != null)
                     {
                         _forceChromaRV32 = true;
-                        Logger.LogInfo("🔁 Final fallback: Forcing chroma=RV32 for compatibility...");
+                        Logger.LogInfo("🔁 Final fallback: Forcing RV32 chroma for compatibility...");
                         try
                         {
                             LoadVideo(_currentSource);
@@ -614,9 +650,43 @@ namespace VidLingo.Controls
                         return;
                     }
 
-                    ErrorOccurred?.Invoke(this, "No video output - codec/GPU path may not be supported. Try converting video to H.264 MP4.");
+                    // Show helpful error message
+                    Logger.LogError("❌ All fallback methods exhausted. Video output could not be initialized.");
+                    Logger.LogInfo("💡 Suggestions:");
+                    Logger.LogInfo("   1. Update GPU drivers for better codec support");
+                    Logger.LogInfo("   2. Try converting video to H.264 8-bit MP4 format");
+                    Logger.LogInfo("   3. Check if Windows has HEVC/AV1 codec extensions installed");
+                    ErrorOccurred?.Invoke(this, "No video output - All fallback methods failed. Please check GPU drivers or convert video to H.264.");
                 }
             });
+        }
+
+        // Helper method to diagnose video output issues
+        public string GetDiagnosticInfo()
+        {
+            try
+            {
+                if (_mediaPlayer == null)
+                    return "MediaPlayer is null";
+
+                var info = new System.Text.StringBuilder();
+                info.AppendLine($"Video Track Count: {_mediaPlayer.VideoTrackCount}");
+                info.AppendLine($"Audio Track Count: {_mediaPlayer.AudioTrackCount}");
+                info.AppendLine($"Is Playing: {IsPlaying}");
+                info.AppendLine($"Duration: {Duration}");
+                info.AppendLine($"Position: {Position}");
+                info.AppendLine($"Volume: {_mediaPlayer.Volume}");
+                info.AppendLine($"Had Video Output: {_hadVideoOutput}");
+                info.AppendLine($"Force Software Decode: {_forceSoftwareDecode}");
+                info.AppendLine($"Use Win32 Vout: {_useWin32Vout}");
+                info.AppendLine($"Force Chroma RV32: {_forceChromaRV32}");
+                
+                return info.ToString();
+            }
+            catch (Exception ex)
+            {
+                return $"Error getting diagnostic info: {ex.Message}";
+            }
         }
 
         protected override void OnHandlerChanged()
