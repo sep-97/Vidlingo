@@ -129,5 +129,87 @@ namespace VidLingo.Classes
             Logger.LogInfo("6. Restart application");
             Logger.LogInfo("=== END SOLUTIONS ===");
         }
+
+        public static async Task<(string VideoCodec, string AudioCodec, string Profile, int BitDepth)> GetVideoCodecInfoAsync(string filePath)
+        {
+            try
+            {
+                var ffprobePath = Path.Combine(AppContext.BaseDirectory, "FFmpeg", "ffprobe.exe");
+                if (!File.Exists(ffprobePath))
+                {
+                    Logger.LogError("ffprobe.exe not found in FFmpeg folder");
+                    return ("unknown", "unknown", "unknown", 8);
+                }
+
+                var startInfo = new System.Diagnostics.ProcessStartInfo
+                {
+                    FileName = ffprobePath,
+                    Arguments = $"-v quiet -print_format json -show_streams \"{filePath}\"",
+                    UseShellExecute = false,
+                    RedirectStandardOutput = true,
+                    CreateNoWindow = true
+                };
+
+                using var process = System.Diagnostics.Process.Start(startInfo);
+                if (process == null)
+                {
+                    Logger.LogError("Failed to start ffprobe process");
+                    return ("unknown", "unknown", "unknown", 8);
+                }
+
+                var output = await process.StandardOutput.ReadToEndAsync();
+                await process.WaitForExitAsync();
+
+                if (process.ExitCode != 0)
+                {
+                    Logger.LogError($"ffprobe failed with exit code {process.ExitCode}");
+                    return ("unknown", "unknown", "unknown", 8);
+                }
+
+                // Parse JSON output
+                var json = System.Text.Json.JsonDocument.Parse(output);
+                var streams = json.RootElement.GetProperty("streams");
+
+                string videoCodec = "unknown";
+                string audioCodec = "unknown";
+                string profile = "unknown";
+                int bitDepth = 8;
+
+                foreach (var stream in streams.EnumerateArray())
+                {
+                    var codecType = stream.GetProperty("codec_type").GetString();
+                    if (codecType == "video")
+                    {
+                        videoCodec = stream.GetProperty("codec_name").GetString() ?? "unknown";
+                        if (stream.TryGetProperty("profile", out var prof))
+                        {
+                            profile = prof.GetString() ?? "unknown";
+                        }
+                        if (stream.TryGetProperty("bits_per_raw_sample", out var bits))
+                        {
+                            bitDepth = bits.GetInt32();
+                        }
+                        else if (stream.TryGetProperty("pix_fmt", out var pixFmt))
+                        {
+                            var fmt = pixFmt.GetString();
+                            if (fmt?.Contains("10") == true) bitDepth = 10;
+                            else if (fmt?.Contains("12") == true) bitDepth = 12;
+                        }
+                    }
+                    else if (codecType == "audio")
+                    {
+                        audioCodec = stream.GetProperty("codec_name").GetString() ?? "unknown";
+                    }
+                }
+
+                Logger.LogInfo($"Detected codecs - Video: {videoCodec} ({profile}, {bitDepth}-bit), Audio: {audioCodec}");
+                return (videoCodec, audioCodec, profile, bitDepth);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError($"Error detecting codec info: {ex.Message}");
+                return ("unknown", "unknown", "unknown", 8);
+            }
+        }
     }
 }

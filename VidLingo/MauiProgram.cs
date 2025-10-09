@@ -33,14 +33,8 @@ public static class MauiProgram
                 });
             Logger.LogInfo("Basic configuration completed");
 
-            builder.ConfigureMauiHandlers(handlers =>
-            {
-#if WINDOWS
-                handlers.AddHandler<LibVLCVideoPlayer, LibVLCVideoPlayerHandler>();
-                Logger.LogInfo("LibVLC handler registered for Windows");
-#endif
-            });
-            Logger.LogInfo("Handlers configuration completed");
+            // LibVLCSharp.MAUI's VideoView handles platform rendering; no custom handler needed
+            Logger.LogInfo("Handlers configuration completed (default)");
       
             builder.Services.AddTransient<IFolderPicker, WindowsFolderPicker>();
             Logger.LogInfo("Services registration completed");

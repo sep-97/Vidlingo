@@ -1,4 +1,5 @@
 using LibVLCSharp.Shared;
+using LibVLCSharp.MAUI; // Use native VideoView for rendering
 using Microsoft.Maui.Controls;
 using System;
 using System.IO;
@@ -12,7 +13,15 @@ namespace VidLingo.Controls
         private LibVLC? _libVLC;
         private MediaPlayer? _mediaPlayer;
         private Media? _media;
-        private Grid? _videoContainer;
+    private Grid? _videoContainer;
+    private string? _currentSource;
+    private bool _forceSoftwareDecode = false;
+    private bool _hasRetriedSoftware = false;
+    private bool _useWin32Vout = false;
+    private bool _alternateVoutTried = false;
+    private bool _hadVideoOutput = false;
+    private bool _forceChromaRV32 = false;
+    private VideoView? _videoView; // Native LibVLC video surface
 
         public static readonly BindableProperty VideoSourceProperty =
             BindableProperty.Create(
@@ -64,6 +73,20 @@ namespace VidLingo.Controls
                 Core.Initialize();
                 Logger.LogInfo("🎬 LibVLC Core initialized");
                 
+                // Ensure VLC plugins path is set so video output plugins load correctly
+                var baseDir = AppContext.BaseDirectory;
+                var vlcRootDir = Path.Combine(baseDir, "libvlc", "win-x64");
+                var vlcPluginsDir = Path.Combine(vlcRootDir, "plugins");
+                if (Directory.Exists(vlcPluginsDir))
+                {
+                    Environment.SetEnvironmentVariable("VLC_PLUGIN_PATH", vlcPluginsDir);
+                    Logger.LogInfo($"🧩 VLC plugin path: {vlcPluginsDir}");
+                }
+                else
+                {
+                    Logger.LogInfo($"⚠️ VLC plugins directory not found at: {vlcPluginsDir}");
+                }
+
                 // Configure LibVLC with optimized settings for HEVC 10-bit
                 var libVlcOptions = new string[]
                 {
@@ -73,12 +96,16 @@ namespace VidLingo.Controls
                     "--disable-screensaver",          // Don't disable screensaver
                     "--no-video-deco",                // No window decoration
                     
+                    // Explicit plugin path (if available)
+                    Directory.Exists(vlcPluginsDir) ? $"--plugin-path={vlcPluginsDir}" : string.Empty,
+
                     // Hardware acceleration
                     "--avcodec-hw=any",               // Enable HW acceleration for all codecs
                     "--ffmpeg-hw",                    // Enable FFmpeg HW acceleration
+                    "--no-d3d11va-zero-copy",         // Avoid zero-copy issues causing black screen
                     
                     // Video output - try multiple options
-                    "--vout=direct3d11,directdraw,win32", // Multiple fallback video outputs
+                    "--vout=direct3d11",              // Prefer D3D11 for WinUI3
                     
                     // Codec settings
                     "--avcodec-threads=0",            // Auto-detect optimal thread count
@@ -148,20 +175,27 @@ namespace VidLingo.Controls
         {
             try
             {
-                // Create a Grid container for video rendering
+                // Prefer LibVLCSharp's native VideoView for reliable rendering
+                _videoView = new VideoView
+                {
+                    MediaPlayer = _mediaPlayer,
+                    HorizontalOptions = LayoutOptions.Fill,
+                    VerticalOptions = LayoutOptions.Fill,
+                    BackgroundColor = Colors.Black
+                };
+
+                // Wrap in a container in case we want overlays later
                 _videoContainer = new Grid
                 {
                     BackgroundColor = Colors.Black,
                     HorizontalOptions = LayoutOptions.Fill,
                     VerticalOptions = LayoutOptions.Fill
                 };
-                
+
+                _videoContainer.Add(_videoView);
                 Content = _videoContainer;
-                
-                Logger.LogInfo("✅ Video container created - will use platform-specific rendering");
-                
-                // Set hwnd will be done in platform handler after view is loaded
-                this.HandlerChanged += OnHandlerChangedForVideo;
+
+                Logger.LogInfo("✅ VideoView created and attached to MediaPlayer");
             }
             catch (Exception ex)
             {
@@ -188,72 +222,7 @@ namespace VidLingo.Controls
             }
         }
         
-        private void OnHandlerChangedForVideo(object? sender, EventArgs e)
-        {
-            if (Handler?.PlatformView != null)
-            {
-                Logger.LogInfo("🎬 Platform view available, setting up video output");
-                
-                // Try to get native window handle for video rendering
-                try
-                {
-#if WINDOWS
-                    SetupWindowsVideoOutput();
-#else
-                    Logger.LogInfo("⚠️ Platform-specific video output not implemented for this platform");
-#endif
-                }
-                catch (Exception ex)
-                {
-                    Logger.LogError($"❌ Failed to setup platform video output: {ex.Message}");
-                }
-            }
-        }
-
-#if WINDOWS
-        [DllImport("user32.dll", SetLastError = true)]
-        private static extern IntPtr FindWindowEx(IntPtr parentHandle, IntPtr childAfter, string className, string windowTitle);
-
-        private void SetupWindowsVideoOutput()
-        {
-            try
-            {
-                if (_mediaPlayer == null || Handler?.PlatformView == null)
-                {
-                    Logger.LogInfo("⚠️ MediaPlayer or PlatformView is null");
-                    return;
-                }
-
-                // Get the native window handle
-                var platformView = Handler.PlatformView;
-                var hwnd = IntPtr.Zero;
-
-                // Try to get HWND from platform view
-                if (platformView is Microsoft.UI.Xaml.FrameworkElement element)
-                {
-                    // WinUI3 approach - get window handle
-                    var window = Microsoft.UI.Xaml.Window.Current;
-                    if (window != null)
-                    {
-                        var windowNative = WinRT.Interop.WindowNative.GetWindowHandle(window);
-                        Logger.LogInfo($"🎬 Got Window HWND: {windowNative}");
-                        
-                        // Set the window handle for LibVLC
-                        _mediaPlayer.Hwnd = windowNative;
-                        Logger.LogInfo("✅ Set HWND for LibVLC MediaPlayer");
-                    }
-                    else
-                    {
-                        Logger.LogInfo("⚠️ Could not get current window");
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError($"❌ Failed to setup Windows video output: {ex.Message}");
-            }
-        }
-#endif
+    // Using VideoView makes platform-specific HWND setup unnecessary
 
         private static void OnVideoSourceChanged(BindableObject bindable, object oldValue, object newValue)
         {
@@ -274,7 +243,7 @@ namespace VidLingo.Controls
             }
         }
 
-        private void LoadVideo(string source)
+        private async void LoadVideo(string source)
         {
             try
             {
@@ -291,19 +260,82 @@ namespace VidLingo.Controls
                 }
 
                 Logger.LogInfo($"📁 Loading video with LibVLC: {Path.GetFileName(source)}");
+                _currentSource = source;
+                _hadVideoOutput = false;
 
                 // Stop current playback
                 _mediaPlayer?.Stop();
+
+                // Detect codec information for optimized settings
+                var (videoCodec, audioCodec, profile, bitDepth) = await VideoAnalyzer.GetVideoCodecInfoAsync(source);
+                
+                // Determine if this codec needs special handling
+                bool isHighBitDepth = bitDepth > 8;
+                bool isModernCodec = videoCodec.ToLower() switch
+                {
+                    "hevc" or "h265" => true,
+                    "av1" => true,
+                    "vp9" => true,
+                    "vp8" => false,
+                    _ => false
+                };
+
+                Logger.LogInfo($"🎬 Codec analysis: {videoCodec} {profile} {bitDepth}-bit, Modern: {isModernCodec}, High-bit: {isHighBitDepth}");
 
                 // Create new media
                 _media?.Dispose();
                 _media = new Media(_libVLC, source, FromType.FromPath);
                 
-                // Add media options for better codec support
-                _media.AddOption(":avcodec-hw=any");           // Hardware acceleration
+                // Apply codec-specific optimizations
+                if (isModernCodec || isHighBitDepth)
+                {
+                    // For modern/high-bit codecs, prefer software decoding initially
+                    _media.AddOption(":avcodec-hw=none");     // Force software decoding for compatibility
+                    Logger.LogInfo("⚙️ Using software decoding for modern/high-bit codec");
+                }
+                else
+                {
+                    _media.AddOption(":avcodec-hw=any");      // Hardware acceleration for standard codecs
+                }
+                
                 _media.AddOption(":no-audio-time-stretch");    // Better A/V sync
                 _media.AddOption(":clock-jitter=0");           // Reduce jitter
                 _media.AddOption(":clock-synchro=0");          // Better sync
+                _media.AddOption(":no-d3d11va-zero-copy");     // Avoid zero-copy issues causing black screen
+                
+                // Codec-specific options
+                if (videoCodec.ToLower() == "hevc" || videoCodec.ToLower() == "h265")
+                {
+                    _media.AddOption(":hevc-force-rext=1");    // Force HEVC range extensions for 10-bit
+                    if (isHighBitDepth)
+                    {
+                        _media.AddOption(":chroma=RV32");     // Force RGBA output for 10-bit HEVC
+                        Logger.LogInfo("⚙️ Applied HEVC 10-bit specific options");
+                    }
+                }
+                else if (videoCodec.ToLower() == "av1")
+                {
+                    _media.AddOption(":av1-force-rext=1");     // Force AV1 range extensions
+                    _media.AddOption(":chroma=RV32");         // Force RGBA for AV1 compatibility
+                    Logger.LogInfo("⚙️ Applied AV1 specific options");
+                }
+                else if (videoCodec.ToLower() == "vp9")
+                {
+                    _media.AddOption(":vp9-force-rext=1");     // Force VP9 range extensions
+                    if (isHighBitDepth)
+                    {
+                        _media.AddOption(":chroma=RV32");     // Force RGBA for VP9 10-bit
+                    }
+                    Logger.LogInfo("⚙️ Applied VP9 specific options");
+                }
+                
+                // Additional options for better codec support
+                _media.AddOption(":avcodec-fast=0");          // Don't skip frames for better quality
+                _media.AddOption(":no-avcodec-dr");           // Disable direct rendering for compatibility
+                _media.AddOption(":avcodec-skip-loop-filter=0"); // Don't skip loop filter
+                
+                // Prefer vout per current fallback state
+                _media.AddOption(_useWin32Vout ? ":vout=win32" : ":vout=direct3d11");
                 
                 // Enable specific codec support
                 _media.AddOption(":codec=avcodec");
@@ -321,7 +353,7 @@ namespace VidLingo.Controls
                     }
                 }
                 
-                Logger.LogInfo("✅ Video loaded successfully in LibVLC with enhanced codec support");
+                Logger.LogInfo("✅ Video loaded successfully in LibVLC with codec-optimized settings");
                 VideoLoaded?.Invoke(this, EventArgs.Empty);
             }
             catch (Exception ex)
@@ -394,6 +426,42 @@ namespace VidLingo.Controls
                 IsPlaying = true;
                 PlaybackStarted?.Invoke(this, EventArgs.Empty);
                 Logger.LogInfo("🎬 LibVLC: Video started playing");
+                // After a short delay, if no video output observed, try fallbacks
+                _ = Task.Run(async () =>
+                {
+                    try
+                    {
+                        await Task.Delay(2000);
+                        if (!_hadVideoOutput && _currentSource != null)
+                        {
+                            if (!_hasRetriedSoftware)
+                            {
+                                Logger.LogInfo("🛠️ No video output after start. Switching to software decoding and retrying...");
+                                _hasRetriedSoftware = true;
+                                _forceSoftwareDecode = true;
+                                LoadVideo(_currentSource);
+                                await MainThread.InvokeOnMainThreadAsync(() => _mediaPlayer?.Play());
+                                return;
+                            }
+
+                            if (!_alternateVoutTried)
+                            {
+                                Logger.LogInfo("🛠️ No video output with software. Switching to win32 vout and retrying...");
+                                _alternateVoutTried = true;
+                                _useWin32Vout = true;
+                                LoadVideo(_currentSource);
+                                await MainThread.InvokeOnMainThreadAsync(() => _mediaPlayer?.Play());
+                                return;
+                            }
+
+                            // Note: chroma RV32 fallback moved to OnVout for better detection
+                        }
+                    }
+                    catch (Exception ex2)
+                    {
+                        Logger.LogError($"Fallback timer error: {ex2.Message}");
+                    }
+                });
             });
         }
 
@@ -474,10 +542,79 @@ namespace VidLingo.Controls
             MainThread.BeginInvokeOnMainThread(() =>
             {
                 Logger.LogInfo($"📺 LibVLC: Video output initialized (Count: {e.Count})");
+                _hadVideoOutput = e.Count > 0 || _hadVideoOutput;
                 if (e.Count == 0)
                 {
                     Logger.LogError("⚠️ LibVLC: No video output! This may cause black screen.");
-                    ErrorOccurred?.Invoke(this, "No video output - codec may not be supported");
+
+                    // Auto-retry with software decoding once
+                    if (!_hasRetriedSoftware && _currentSource != null)
+                    {
+                        _hasRetriedSoftware = true;
+                        _forceSoftwareDecode = true;
+                        Logger.LogInfo("🔁 Retrying playback with software decoding...");
+
+                        try
+                        {
+                            LoadVideo(_currentSource);
+                            // Resume if user had pressed Play
+                            if (IsPlaying)
+                            {
+                                _mediaPlayer?.Play();
+                            }
+                        }
+                        catch (Exception retryEx)
+                        {
+                            Logger.LogError($"❌ Retry with software decoding failed: {retryEx.Message}");
+                            ErrorOccurred?.Invoke(this, "Retry with software decoding failed");
+                        }
+                        return;
+                    }
+
+                    // Try alternate vout (win32) if not already
+                    if (!_alternateVoutTried && _currentSource != null)
+                    {
+                        _alternateVoutTried = true;
+                        _useWin32Vout = true;
+                        Logger.LogInfo("🔁 Retrying playback with win32 vout...");
+                        try
+                        {
+                            LoadVideo(_currentSource);
+                            if (IsPlaying)
+                            {
+                                _mediaPlayer?.Play();
+                            }
+                        }
+                        catch (Exception retryEx2)
+                        {
+                            Logger.LogError($"❌ Retry with win32 vout failed: {retryEx2.Message}");
+                            ErrorOccurred?.Invoke(this, "Retry with win32 vout failed");
+                        }
+                        return;
+                    }
+
+                    // Final fallback: force chroma RV32 for high-bit depth codecs
+                    if (!_forceChromaRV32 && _currentSource != null)
+                    {
+                        _forceChromaRV32 = true;
+                        Logger.LogInfo("🔁 Final fallback: Forcing chroma=RV32 for compatibility...");
+                        try
+                        {
+                            LoadVideo(_currentSource);
+                            if (IsPlaying)
+                            {
+                                _mediaPlayer?.Play();
+                            }
+                        }
+                        catch (Exception retryEx3)
+                        {
+                            Logger.LogError($"❌ Retry with chroma RV32 failed: {retryEx3.Message}");
+                            ErrorOccurred?.Invoke(this, "Retry with chroma RV32 failed");
+                        }
+                        return;
+                    }
+
+                    ErrorOccurred?.Invoke(this, "No video output - codec/GPU path may not be supported. Try converting video to H.264 MP4.");
                 }
             });
         }

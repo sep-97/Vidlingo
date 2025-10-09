@@ -9,38 +9,34 @@
     <Grid RowDefinitions="2*, Auto, Auto">
         <!-- Universal Video Player -->
         <Grid Grid.Row="0">
-            <ScrollView x:Name="VideoContainer" 
-                       Orientation="Both" 
-                       BackgroundColor="Black">
-                <Grid>
-                    <!-- Windows Media Player - Universal Support -->
-                    <controls:WindowsVideoPlayer x:Name="windowsPlayer" 
-                                                 BackgroundColor="Black" 
-                                                 VideoSource="{Binding VideoUrl}"
-                                                 Volume="{Binding Volume}"
-                                                 HorizontalOptions="Fill" 
-                                                 VerticalOptions="Fill"
-                                                 IsVisible="False" />
-                    
-                    <!-- MediaElement player - backup -->
-                    <controls:SimpleVideoPlayer x:Name="videoPlayer" 
-                                                 BackgroundColor="Black" 
-                                                 VideoSource="{Binding VideoUrl}"
-                                                 Volume="{Binding Volume}"
-                                                 HorizontalOptions="Fill" 
-                                                 VerticalOptions="Fill"
-                                                 IsVisible="False" />
-                    
-                    <!-- LibVLC player with VideoView - for HEVC 10-bit support -->
-                    <controls:LibVLCVideoPlayer x:Name="libVLCPlayer"
-                                                BackgroundColor="Black"
-                                                VideoSource="{Binding VideoUrl}"
-                                                Volume="{Binding Volume}"
-                                                HorizontalOptions="Fill"
-                                                VerticalOptions="Fill"
-                                                IsVisible="False" />
-                </Grid>
-            </ScrollView>
+            <Grid BackgroundColor="Black">
+                <!-- Windows Media Player - Universal Support -->
+                <controls:WindowsVideoPlayer x:Name="windowsPlayer" 
+                                             BackgroundColor="Black" 
+                                             VideoSource="{Binding VideoUrl}"
+                                             Volume="{Binding Volume}"
+                                             HorizontalOptions="Fill" 
+                                             VerticalOptions="Fill"
+                                             IsVisible="False" />
+
+                <!-- MediaElement player - backup -->
+                <controls:SimpleVideoPlayer x:Name="videoPlayer" 
+                                             BackgroundColor="Black" 
+                                             VideoSource="{Binding VideoUrl}"
+                                             Volume="{Binding Volume}"
+                                             HorizontalOptions="Fill" 
+                                             VerticalOptions="Fill"
+                                             IsVisible="False" />
+
+                <!-- LibVLC player with VideoView - for HEVC 10-bit support -->
+                <controls:LibVLCVideoPlayer x:Name="libVLCPlayer"
+                                            BackgroundColor="Black"
+                                            VideoSource="{Binding VideoUrl}"
+                                            Volume="{Binding Volume}"
+                                            HorizontalOptions="Fill"
+                                            VerticalOptions="Fill"
+                                            IsVisible="False" />
+            </Grid>
             
             <!-- Debug Info Overlay -->
             <Border BackgroundColor="#80000000" 
