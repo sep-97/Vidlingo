@@ -564,43 +564,18 @@ public partial class MainPage : ContentPage
             
             if (isProblematicCodec)
             {
-                // Auto-convert problematic codecs to H.264 (HEVC 10-bit, VP9, AV1)
+                // Use LibVLC for problematic codecs like HEVC 10-bit
                 Logger.LogInfo($"⚠️ Problematic codec detected: {codecInfo.CodecName} {codecInfo.Profile}");
-                Logger.LogInfo("🔄 Starting automatic conversion to H.264...");
+                Logger.LogInfo("✅ Switching to LibVLC Player as per HEVC_10BIT_FIX.md");
                 
-                StatusLabel.Text = $"🔄 Converting {fileName} to compatible format...";
-                ConvertButton.IsVisible = false;
+                StatusLabel.Text = $"🎬 Using LibVLC for: {fileName}";
+                _isUsingLibVLC = true;
+                UseLibVLCPlayer();
                 
-                // Run conversion in background
-                _ = Task.Run(async () =>
-                {
-                    var convertedPath = await AutoConvertVideo(videoPath);
-                    
-                    if (!string.IsNullOrEmpty(convertedPath) && File.Exists(convertedPath))
-                    {
-                        // Load the converted file
-                        await MainThread.InvokeOnMainThreadAsync(() =>
-                        {
-                            VideoUrl = convertedPath;
-                            _isUsingLibVLC = false;
-                            UseMediaElementPlayer();
-                            StatusLabel.Text = $"✅ Playing converted: {Path.GetFileName(convertedPath)}";
-                            VideoInfoLabel.Text = $"🎬 MediaElement - H.264 (Converted from {codecInfo.CodecName})";
-                            AspectRatioLabel.Text = $"📐 {codecInfo.Width}x{codecInfo.Height} | Converted to yuv420p";
-                            Logger.LogInfo("✅ Playing converted H.264 file with MediaElement");
-                        });
-                    }
-                    else
-                    {
-                        await MainThread.InvokeOnMainThreadAsync(() =>
-                        {
-                            StatusLabel.Text = "❌ Conversion failed - please try another file";
-                            Logger.LogError("❌ Video conversion failed");
-                        });
-                    }
-                });
-                
-                return; // Exit early for conversion
+                // Update UI
+                VideoInfoLabel.Text = $"🎬 LibVLC Player - {codecInfo.CodecName}";
+                AspectRatioLabel.Text = $"📐 {codecInfo.Width}x{codecInfo.Height} | {codecInfo.PixelFormat}";
+                Logger.LogInfo($"✅ Switched to LibVLC for {codecInfo.CodecName}");
             }
             else
             {
