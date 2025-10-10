@@ -96,6 +96,11 @@ namespace VidLingo.Controls
                     "--disable-screensaver",          // Don't disable screensaver
                     "--no-video-deco",                // No window decoration
                     
+                    // CRITICAL: Embed video in parent window (prevents separate VLC window)
+                    "--no-xlib",                      // Don't use X11 (Windows only)
+                    "--embedded-video",               // Enable embedded video mode
+                    "--drawable-hwnd=0",              // Will be set dynamically via MediaPlayer.Hwnd
+                    
                     // Explicit plugin path (if available)
                     Directory.Exists(vlcPluginsDir) ? $"--plugin-path={vlcPluginsDir}" : string.Empty,
 
@@ -104,8 +109,8 @@ namespace VidLingo.Controls
                     "--ffmpeg-hw",                    // Enable FFmpeg HW acceleration
                     "--no-avcodec-hurry-up",          // Don't skip frames for quality
                     
-                    // Video output - CRITICAL for preventing black screen
-                    "--vout=direct3d11,win32",        // Try D3D11 first, fallback to win32
+                    // Video output - CRITICAL for preventing black screen AND separate window
+                    "--vout=direct3d11",              // Use D3D11 output (best for embedded)
                     "--direct3d11-hw-blending",       // Enable hardware blending
                     
                     // Codec settings - Enhanced for 10-bit support
@@ -121,7 +126,7 @@ namespace VidLingo.Controls
                     "--clock-synchro=0",
                     
                     // Video rendering - CRITICAL fixes
-                    "--video-on-top",                 // Keep video on top
+                    "--no-video-on-top",              // Don't keep video on top (better for embedding)
                     "--no-skip-frames",               // Don't skip frames
                     "--no-drop-late-frames",          // Don't drop late frames
                     "--swscale-mode=2",               // High quality scaling

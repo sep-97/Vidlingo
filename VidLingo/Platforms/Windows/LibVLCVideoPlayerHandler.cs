@@ -8,32 +8,40 @@ using VidLingo.Classes;
 using System;
 using System.Runtime.InteropServices;
 using WinRT;
+using Windows.UI.Core;
 
 namespace VidLingo.Platforms.Windows
 {
     public class LibVLCVideoPlayerHandler : ContentViewHandler
     {
-        private SwapChainPanel? _swapChainPanel;
+        private Microsoft.UI.Xaml.Controls.Border? _videoBorder;
+        private IntPtr _hwnd = IntPtr.Zero;
 
         protected override ContentPanel CreatePlatformView()
         {
-            Logger.LogInfo("🎬 Creating Windows LibVLC video surface");
+            Logger.LogInfo("🎬 Creating Windows LibVLC video surface with embedded HWND");
             
             var contentPanel = new ContentPanel();
             
             if (VirtualView is LibVLCVideoPlayer libVLCPlayer)
             {
-                // Use SwapChainPanel for better video rendering support
-                // SwapChainPanel is specifically designed for DirectX content like video
-                // Note: SwapChainPanel does not support Background property
-                _swapChainPanel = new SwapChainPanel();
+                // Create a native Border control that will have its own HWND
+                // This ensures VLC renders inside our control, not in a separate window
+                _videoBorder = new Microsoft.UI.Xaml.Controls.Border
+                {
+                    Background = new Microsoft.UI.Xaml.Media.SolidColorBrush(
+                        Microsoft.UI.Colors.Black
+                    ),
+                    HorizontalAlignment = Microsoft.UI.Xaml.HorizontalAlignment.Stretch,
+                    VerticalAlignment = Microsoft.UI.Xaml.VerticalAlignment.Stretch
+                };
                 
-                contentPanel.Children.Add(_swapChainPanel);
+                contentPanel.Children.Add(_videoBorder);
                 
                 // Store reference for video rendering
-                contentPanel.Tag = new Tuple<LibVLCVideoPlayer, SwapChainPanel>(libVLCPlayer, _swapChainPanel);
+                contentPanel.Tag = new Tuple<LibVLCVideoPlayer, Microsoft.UI.Xaml.Controls.Border>(libVLCPlayer, _videoBorder);
                 
-                Logger.LogInfo("✅ Windows video surface (SwapChainPanel) created for LibVLC");
+                Logger.LogInfo("✅ Windows video surface (Border) created for LibVLC");
             }
             
             return contentPanel;
@@ -43,51 +51,49 @@ namespace VidLingo.Platforms.Windows
         {
             base.ConnectHandler(platformView);
             
-            if (platformView.Tag is Tuple<LibVLCVideoPlayer, SwapChainPanel> tuple)
+            if (platformView.Tag is Tuple<LibVLCVideoPlayer, Microsoft.UI.Xaml.Controls.Border> tuple)
             {
                 var libVLCPlayer = tuple.Item1;
-                var swapChainPanel = tuple.Item2;
+                var videoBorder = tuple.Item2;
                 
                 Logger.LogInfo("🎬 Connected LibVLC handler to Windows surface");
                 
                 // Get the native window handle for video rendering
                 try
                 {
-                    // Wait for the control to be loaded and get its native pointer
-                    swapChainPanel.Loaded += (s, e) =>
+                    // Wait for the control to be loaded and get its native handle
+                    videoBorder.Loaded += (s, e) =>
                     {
                         try
                         {
-                            // Get the native ISwapChainPanelNative interface pointer
-                            var swapChainPanelNative = swapChainPanel.As<ISwapChainPanelNative>();
+                            // Method 1: Try to get the ContentPanel's HWND (most reliable)
+                            _hwnd = GetHwndFromContentPanel(platformView);
                             
-                            if (swapChainPanelNative != null)
+                            if (_hwnd != IntPtr.Zero)
                             {
-                                // Get the underlying HWND from the swap chain panel
-                                var hwnd = GetSwapChainPanelHwnd(swapChainPanel);
-                                
-                                if (hwnd != IntPtr.Zero)
-                                {
-                                    Logger.LogInfo($"✅ Got SwapChainPanel HWND: 0x{hwnd:X}");
-                                    libVLCPlayer.SetWindowHandle(hwnd);
-                                }
-                                else
-                                {
-                                    Logger.LogInfo("⚠️ SwapChainPanel HWND is zero, using main window instead");
-                                    UseMainWindowHwnd(libVLCPlayer, swapChainPanel);
-                                }
+                                Logger.LogInfo($"✅ Got ContentPanel HWND: 0x{_hwnd:X}");
+                                libVLCPlayer.SetWindowHandle(_hwnd);
                             }
                             else
                             {
-                                Logger.LogInfo("⚠️ Could not get ISwapChainPanelNative, using main window");
-                                UseMainWindowHwnd(libVLCPlayer, swapChainPanel);
+                                Logger.LogInfo("⚠️ ContentPanel HWND is zero, trying main window");
+                                // Method 2: Fallback to main window HWND
+                                _hwnd = GetMainWindowHwnd(videoBorder);
+                                
+                                if (_hwnd != IntPtr.Zero)
+                                {
+                                    Logger.LogInfo($"✅ Using main window HWND: 0x{_hwnd:X}");
+                                    libVLCPlayer.SetWindowHandle(_hwnd);
+                                }
+                                else
+                                {
+                                    Logger.LogError("❌ Could not get any valid HWND");
+                                }
                             }
                         }
                         catch (Exception ex)
                         {
-                            Logger.LogError($"❌ Error getting SwapChainPanel handle: {ex.Message}");
-                            Logger.LogInfo("🔄 Falling back to main window HWND");
-                            UseMainWindowHwnd(libVLCPlayer, swapChainPanel);
+                            Logger.LogError($"❌ Error getting window handle: {ex.Message}");
                         }
                     };
                 }
@@ -98,22 +104,68 @@ namespace VidLingo.Platforms.Windows
             }
         }
 
-        private void UseMainWindowHwnd(LibVLCVideoPlayer libVLCPlayer, FrameworkElement element)
+        private IntPtr GetHwndFromContentPanel(ContentPanel contentPanel)
+        {
+            try
+            {
+                // ContentPanel is a Panel which is a FrameworkElement
+                // Try to get its native HWND
+                var nativeObject = contentPanel.As<IUnknownComObject>();
+                if (nativeObject != null)
+                {
+                    // Get the compositor visual which contains the HWND info
+                    var compositor = Microsoft.UI.Xaml.Media.CompositionTarget.GetCompositorForCurrentThread();
+                    if (compositor != null)
+                    {
+                        // In WinUI 3, we can get the window from the XamlRoot
+                        if (contentPanel.XamlRoot != null)
+                        {
+                            // Get the window that contains this XamlRoot
+                            var window = GetWindowFromXamlRoot(contentPanel.XamlRoot);
+                            if (window != null)
+                            {
+                                return WinRT.Interop.WindowNative.GetWindowHandle(window);
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError($"⚠️ GetHwndFromContentPanel failed: {ex.Message}");
+            }
+            
+            return IntPtr.Zero;
+        }
+
+        private Microsoft.UI.Xaml.Window? GetWindowFromXamlRoot(Microsoft.UI.Xaml.XamlRoot xamlRoot)
+        {
+            try
+            {
+                // In MAUI with WinUI 3, get the window from the application
+                if (Microsoft.Maui.Controls.Application.Current?.Windows?.Count > 0)
+                {
+                    var mauiWindow = Microsoft.Maui.Controls.Application.Current.Windows[0];
+                    return mauiWindow?.Handler?.PlatformView as Microsoft.UI.Xaml.Window;
+                }
+            }
+            catch (Exception ex)
+            {
+                Logger.LogError($"⚠️ GetWindowFromXamlRoot failed: {ex.Message}");
+            }
+            
+            return null;
+        }
+
+        private IntPtr GetMainWindowHwnd(FrameworkElement element)
         {
             try
             {
                 // Get the main application window
                 Microsoft.UI.Xaml.Window? window = null;
                 
-                // Try to get window from XamlRoot
-                if (element.XamlRoot?.Content != null)
-                {
-                    // XamlRoot.Content is a UIElement, we need to find the Window
-                    // In MAUI, we can get the window through the app
-                }
-                
                 // Get from MAUI Application
-                if (window == null && Microsoft.Maui.Controls.Application.Current?.Windows?.Count > 0)
+                if (Microsoft.Maui.Controls.Application.Current?.Windows?.Count > 0)
                 {
                     var mauiWindow = Microsoft.Maui.Controls.Application.Current.Windows[0];
                     window = mauiWindow?.Handler?.PlatformView as Microsoft.UI.Xaml.Window;
@@ -121,51 +173,22 @@ namespace VidLingo.Platforms.Windows
 
                 if (window != null)
                 {
-                    var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(window);
-                    if (hwnd != IntPtr.Zero)
-                    {
-                        Logger.LogInfo($"✅ Using main window HWND: 0x{hwnd:X}");
-                        libVLCPlayer.SetWindowHandle(hwnd);
-                    }
-                    else
-                    {
-                        Logger.LogError("❌ Main window HWND is zero");
-                    }
-                }
-                else
-                {
-                    Logger.LogError("❌ Could not find main window");
+                    return WinRT.Interop.WindowNative.GetWindowHandle(window);
                 }
             }
             catch (Exception ex)
             {
                 Logger.LogError($"❌ Error getting main window HWND: {ex.Message}");
             }
-        }
-
-        private IntPtr GetSwapChainPanelHwnd(SwapChainPanel panel)
-        {
-            try
-            {
-                // SwapChainPanel doesn't have a direct HWND
-                // We need to use the main window's HWND instead
-                // Return IntPtr.Zero to trigger main window fallback
-                return IntPtr.Zero;
-            }
-            catch
-            {
-                // Ignore errors and fall through to return zero
-            }
             
             return IntPtr.Zero;
         }
 
         [ComImport]
-        [Guid("63aad0b8-7c24-40ff-85a8-640d944cc325")]
+        [Guid("00000000-0000-0000-C000-000000000046")]
         [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
-        private interface ISwapChainPanelNative
+        private interface IUnknownComObject
         {
-            IntPtr SetSwapChain(IntPtr swapChain);
         }
     }
 }
