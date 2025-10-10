@@ -394,8 +394,8 @@ namespace VidLingo.Controls
                 _media.AddOption(":no-avcodec-dr");           // Disable direct rendering for compatibility
                 _media.AddOption(":avcodec-skip-loop-filter=0"); // Don't skip loop filter
                 
-                // Prefer vout per current fallback state
-                _media.AddOption(_useWin32Vout ? ":vout=win32" : ":vout=direct3d11");
+                // DON'T override vout here - use the global vout option from LibVLC init
+                // This prevents conflicts with the directdraw setting
                 
                 // Enable specific codec support
                 _media.AddOption(":codec=avcodec");
