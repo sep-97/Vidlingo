@@ -30,11 +30,17 @@ public static class MauiProgram
                 .ConfigureFonts(fonts =>
                 {
                     fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
+                })
+                .ConfigureMauiHandlers(handlers =>
+                {
+#if WINDOWS
+                    // Register custom handler for LibVLCVideoPlayer on Windows
+                    handlers.AddHandler<LibVLCVideoPlayer, LibVLCVideoPlayerHandler>();
+                    Logger.LogInfo("✅ LibVLCVideoPlayerHandler registered for Windows");
+#endif
                 });
             Logger.LogInfo("Basic configuration completed");
-
-            // LibVLCSharp.MAUI's VideoView handles platform rendering; no custom handler needed
-            Logger.LogInfo("Handlers configuration completed (default)");
+            Logger.LogInfo("Handlers configuration completed");
       
             builder.Services.AddTransient<IFolderPicker, WindowsFolderPicker>();
             Logger.LogInfo("Services registration completed");
