@@ -88,16 +88,12 @@ namespace VidLingo.Controls
                 }
 
                 // Configure LibVLC with optimized settings for HEVC 10-bit and problematic codecs
+                // Using minimal options - VideoView handles most platform-specific settings
                 var libVlcOptions = new string[]
                 {
                     "--intf=dummy",                    // No interface
                     "--no-video-title-show",          // Don't show video title
                     "--no-osd",                       // No on-screen display
-                    "--no-video-deco",                // No window decoration
-                    
-                    // CRITICAL: Force embedded mode
-                    "--no-xlib",                      // Don't use X11 (Windows only)
-                    "--embedded-video",               // MUST enable embedded mode
                     
                     // Explicit plugin path (if available)
                     Directory.Exists(vlcPluginsDir) ? $"--plugin-path={vlcPluginsDir}" : string.Empty,
@@ -106,9 +102,6 @@ namespace VidLingo.Controls
                     "--avcodec-hw=d3d11va",           // Use D3D11 video acceleration (better than "any")
                     "--ffmpeg-hw",                    // Enable FFmpeg HW acceleration
                     "--no-avcodec-hurry-up",          // Don't skip frames for quality
-                    
-                    // Video output - Use direct3d11 with proper embedding
-                    "--vout=direct3d11",              // Use Direct3D11 for rendering
                     
                     // Codec settings - Enhanced for 10-bit support
                     "--avcodec-threads=0",            // Auto-detect optimal thread count
