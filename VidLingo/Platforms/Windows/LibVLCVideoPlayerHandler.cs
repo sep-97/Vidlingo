@@ -51,44 +51,43 @@ namespace VidLingo.Platforms.Windows
             {
                 Logger.LogInfo("🎬 Connected LibVLC handler to Windows surface");
                 
-                // Wait for the panel to be loaded
-                _videoHostPanel.Loaded += async (s, e) =>
+                // Set HWND immediately, not waiting for Loaded event
+                // This is CRITICAL - HWND must be set BEFORE any video is loaded
+                try
                 {
-                    try
+                    // Get the main window HWND
+                    var mainHwnd = GetMainWindowHwnd();
+                    
+                    if (mainHwnd != IntPtr.Zero)
                     {
-                        // Small delay to ensure window is fully initialized
-                        await System.Threading.Tasks.Task.Delay(100);
+                        Logger.LogInfo($"✅ Got main window HWND: 0x{mainHwnd:X}");
                         
-                        // Get the main window HWND
-                        var mainHwnd = GetMainWindowHwnd();
-                        
-                        if (mainHwnd != IntPtr.Zero)
-                        {
-                            Logger.LogInfo($"✅ Got main window HWND: 0x{mainHwnd:X}");
-                            
-                            // Create a child window for VLC rendering
-                            _childHwnd = CreateChildWindow(mainHwnd);
-                            
-                            if (_childHwnd != IntPtr.Zero)
-                            {
-                                Logger.LogInfo($"✅ Created child window HWND: 0x{_childHwnd:X}");
-                                libVLCPlayer.SetWindowHandle(_childHwnd);
-                            }
-                            else
-                            {
-                                Logger.LogError("❌ Failed to create child window");
-                            }
-                        }
-                        else
-                        {
-                            Logger.LogError("❌ Could not get main window HWND");
-                        }
+                        // Use main window directly - no child window
+                        // LibVLC with embedded-video should handle this correctly
+                        Logger.LogInfo($"✅ Setting main window HWND to VLC player");
+                        libVLCPlayer.SetWindowHandle(mainHwnd);
                     }
-                    catch (Exception ex)
+                    else
                     {
-                        Logger.LogError($"❌ Error setting up video window: {ex.Message}");
+                        Logger.LogError("❌ Could not get main window HWND");
+                        
+                        // Retry after a short delay
+                        _videoHostPanel.Loaded += async (s, e) =>
+                        {
+                            await System.Threading.Tasks.Task.Delay(50);
+                            var retryHwnd = GetMainWindowHwnd();
+                            if (retryHwnd != IntPtr.Zero)
+                            {
+                                Logger.LogInfo($"✅ Got main window HWND on retry: 0x{retryHwnd:X}");
+                                libVLCPlayer.SetWindowHandle(retryHwnd);
+                            }
+                        };
                     }
-                };
+                }
+                catch (Exception ex)
+                {
+                    Logger.LogError($"❌ Error setting up video window: {ex.Message}");
+                }
             }
         }
 
@@ -114,80 +113,6 @@ namespace VidLingo.Platforms.Windows
             
             return IntPtr.Zero;
         }
-
-        private IntPtr CreateChildWindow(IntPtr parentHwnd)
-        {
-            try
-            {
-                // Create a child window for VLC to render into
-                // This prevents VLC from creating its own top-level window
-                const uint WS_CHILD = 0x40000000;
-                const uint WS_VISIBLE = 0x10000000;
-                const uint WS_CLIPCHILDREN = 0x02000000;
-                const uint WS_CLIPSIBLINGS = 0x04000000;
-                
-                var childHwnd = CreateWindowEx(
-                    0,                                          // Extended style
-                    "Static",                                   // Class name
-                    "VLC Video",                                // Window name
-                    WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS, // Style
-                    0, 0, 1920, 1080,                          // Position and size (will be resized)
-                    parentHwnd,                                 // Parent window
-                    IntPtr.Zero,                                // Menu
-                    IntPtr.Zero,                                // Instance
-                    IntPtr.Zero                                 // Param
-                );
-                
-                if (childHwnd != IntPtr.Zero)
-                {
-                    // Show the child window
-                    ShowWindow(childHwnd, 5); // SW_SHOW = 5
-                    UpdateWindow(childHwnd);
-                }
-                
-                return childHwnd;
-            }
-            catch (Exception ex)
-            {
-                Logger.LogError($"❌ Error creating child window: {ex.Message}");
-                return IntPtr.Zero;
-            }
-        }
-
-        protected override void DisconnectHandler(ContentPanel platformView)
-        {
-            // Clean up child window
-            if (_childHwnd != IntPtr.Zero)
-            {
-                DestroyWindow(_childHwnd);
-                _childHwnd = IntPtr.Zero;
-            }
-            
-            base.DisconnectHandler(platformView);
-        }
-
-        // Win32 API imports
-        [DllImport("user32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
-        private static extern IntPtr CreateWindowEx(
-            uint dwExStyle,
-            string lpClassName,
-            string lpWindowName,
-            uint dwStyle,
-            int x, int y,
-            int nWidth, int nHeight,
-            IntPtr hWndParent,
-            IntPtr hMenu,
-            IntPtr hInstance,
-            IntPtr lpParam);
-
-        [DllImport("user32.dll")]
-        private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
-
-        [DllImport("user32.dll")]
-        private static extern bool UpdateWindow(IntPtr hWnd);
-
-        [DllImport("user32.dll")]
-        private static extern bool DestroyWindow(IntPtr hWnd);
 
         // Custom panel class
         private class VideoHostPanel : Panel
