@@ -1,13 +1,8 @@
 ﻿using CommunityToolkit.Maui;
 using VidLingo.Services;
 using VidLingo.Classes;
-using VidLingo.Controls;
 using Microsoft.Extensions.Logging;
 using LibVLCSharp.MAUI;
-
-#if WINDOWS
-using VidLingo.Platforms.Windows;
-#endif
 
 namespace VidLingo;
 
@@ -26,21 +21,12 @@ public static class MauiProgram
                 .UseMauiApp<App>()
                 .UseMauiCommunityToolkit()
                 .UseMauiCommunityToolkitMediaElement()
-                .UseLibVLCSharp()
+                .UseLibVLCSharp() // This registers VideoView handlers automatically
                 .ConfigureFonts(fonts =>
                 {
                     fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
-                })
-                .ConfigureMauiHandlers(handlers =>
-                {
-#if WINDOWS
-                    // Register custom handler for LibVLCVideoPlayer on Windows
-                    handlers.AddHandler<LibVLCVideoPlayer, LibVLCVideoPlayerHandler>();
-                    Logger.LogInfo("✅ LibVLCVideoPlayerHandler registered for Windows");
-#endif
                 });
-            Logger.LogInfo("Basic configuration completed");
-            Logger.LogInfo("Handlers configuration completed");
+            Logger.LogInfo("Basic configuration completed with LibVLCSharp native VideoView");
       
             builder.Services.AddTransient<IFolderPicker, WindowsFolderPicker>();
             Logger.LogInfo("Services registration completed");

@@ -13,15 +13,15 @@ namespace VidLingo.Controls
         private LibVLC? _libVLC;
         private MediaPlayer? _mediaPlayer;
         private Media? _media;
-    private Grid? _videoContainer;
-    private Border? _videoSurface; // Border element that will receive the video
-    private string? _currentSource;
-    private bool _forceSoftwareDecode = false;
-    private bool _hasRetriedSoftware = false;
-    private bool _useWin32Vout = false;
-    private bool _alternateVoutTried = false;
-    private bool _hadVideoOutput = false;
-    private bool _forceChromaRV32 = false;
+        private Grid? _videoContainer;
+        private VideoView? _videoView; // LibVLCSharp.MAUI native VideoView
+        private string? _currentSource;
+        private bool _forceSoftwareDecode = false;
+        private bool _hasRetriedSoftware = false;
+        private bool _useWin32Vout = false;
+        private bool _alternateVoutTried = false;
+        private bool _hadVideoOutput = false;
+        private bool _forceChromaRV32 = false;
 
         public static readonly BindableProperty VideoSourceProperty =
             BindableProperty.Create(
@@ -162,9 +162,12 @@ namespace VidLingo.Controls
                 // Create video surface for rendering
                 CreateVideoSurface();
                 
+                // Connect MediaPlayer to VideoView (CRITICAL for embedding)
+                ConnectMediaPlayerToView();
+                
                 BackgroundColor = Colors.Black;
                 
-                Logger.LogInfo("✅ LibVLC initialized for full video rendering");
+                Logger.LogInfo("✅ LibVLC initialized with native VideoView");
             }
             catch (Exception ex)
             {
@@ -187,9 +190,9 @@ namespace VidLingo.Controls
         {
             try
             {
-                // Create a Border element to act as the video rendering surface
-                // The platform handler will get its native HWND and set it to MediaPlayer
-                _videoSurface = new Border
+                // Use LibVLCSharp.MAUI native VideoView instead of custom Border
+                // This handles all platform-specific HWND/surface management automatically
+                _videoView = new VideoView
                 {
                     BackgroundColor = Colors.Black,
                     HorizontalOptions = LayoutOptions.Fill,
@@ -204,10 +207,10 @@ namespace VidLingo.Controls
                     VerticalOptions = LayoutOptions.Fill
                 };
 
-                _videoContainer.Add(_videoSurface);
+                _videoContainer.Add(_videoView);
                 Content = _videoContainer;
 
-                Logger.LogInfo("✅ Video surface created - waiting for platform handler to set HWND");
+                Logger.LogInfo("✅ Native VideoView created - automatic HWND management");
             }
             catch (Exception ex)
             {
@@ -234,42 +237,22 @@ namespace VidLingo.Controls
             }
         }
         
-        // Method to be called by platform handler to set the native window handle
-        public void SetWindowHandle(IntPtr hwnd)
+        // Method called to connect MediaPlayer to VideoView
+        private void ConnectMediaPlayerToView()
         {
             try
             {
-                if (_mediaPlayer != null && hwnd != IntPtr.Zero)
+                if (_mediaPlayer != null && _videoView != null)
                 {
-                    // CRITICAL: Stop any current playback before setting HWND
-                    if (_mediaPlayer.IsPlaying)
-                    {
-                        _mediaPlayer.Stop();
-                    }
-                    
-                    _mediaPlayer.Hwnd = hwnd;
-                    Logger.LogInfo($"✅ Window handle set to MediaPlayer: 0x{hwnd:X}");
-                    
-                    // If we have a video loaded, reload it to apply the new HWND
-                    if (!string.IsNullOrEmpty(_currentSource) && _media != null)
-                    {
-                        Logger.LogInfo("🔄 Reloading video with new HWND");
-                        _mediaPlayer.Media = _media;
-                    }
-                }
-                else
-                {
-                    Logger.LogError($"❌ Failed to set window handle: MediaPlayer={_mediaPlayer != null}, HWND={hwnd}");
+                    _videoView.MediaPlayer = _mediaPlayer;
+                    Logger.LogInfo("✅ MediaPlayer connected to native VideoView");
                 }
             }
             catch (Exception ex)
             {
-                Logger.LogError($"❌ Error setting window handle: {ex.Message}");
+                Logger.LogError($"❌ Error connecting MediaPlayer to VideoView: {ex.Message}");
             }
         }
-        
-        // Property to get the video surface for platform handler
-        public Border? VideoSurface => _videoSurface;
 
         private static void OnVideoSourceChanged(BindableObject bindable, object oldValue, object newValue)
         {
