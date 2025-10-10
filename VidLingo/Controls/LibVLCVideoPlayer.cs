@@ -241,8 +241,21 @@ namespace VidLingo.Controls
             {
                 if (_mediaPlayer != null && hwnd != IntPtr.Zero)
                 {
+                    // CRITICAL: Stop any current playback before setting HWND
+                    if (_mediaPlayer.IsPlaying)
+                    {
+                        _mediaPlayer.Stop();
+                    }
+                    
                     _mediaPlayer.Hwnd = hwnd;
                     Logger.LogInfo($"✅ Window handle set to MediaPlayer: 0x{hwnd:X}");
+                    
+                    // If we have a video loaded, reload it to apply the new HWND
+                    if (!string.IsNullOrEmpty(_currentSource) && _media != null)
+                    {
+                        Logger.LogInfo("🔄 Reloading video with new HWND");
+                        _mediaPlayer.Media = _media;
+                    }
                 }
                 else
                 {
