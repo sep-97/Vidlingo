@@ -93,13 +93,11 @@ namespace VidLingo.Controls
                     "--intf=dummy",                    // No interface
                     "--no-video-title-show",          // Don't show video title
                     "--no-osd",                       // No on-screen display
-                    "--disable-screensaver",          // Don't disable screensaver
                     "--no-video-deco",                // No window decoration
                     
-                    // CRITICAL: Embed video in parent window (prevents separate VLC window)
+                    // CRITICAL: Prevent VLC from creating separate window
                     "--no-xlib",                      // Don't use X11 (Windows only)
-                    "--embedded-video",               // Enable embedded video mode
-                    "--drawable-hwnd=0",              // Will be set dynamically via MediaPlayer.Hwnd
+                    "--no-embedded-video",            // Disable auto-embedding (we set HWND manually)
                     
                     // Explicit plugin path (if available)
                     Directory.Exists(vlcPluginsDir) ? $"--plugin-path={vlcPluginsDir}" : string.Empty,
@@ -109,9 +107,8 @@ namespace VidLingo.Controls
                     "--ffmpeg-hw",                    // Enable FFmpeg HW acceleration
                     "--no-avcodec-hurry-up",          // Don't skip frames for quality
                     
-                    // Video output - CRITICAL for preventing black screen AND separate window
-                    "--vout=direct3d11",              // Use D3D11 output (best for embedded)
-                    "--direct3d11-hw-blending",       // Enable hardware blending
+                    // Video output - Use directdraw for better child window support
+                    "--vout=directdraw",              // DirectDraw is better for child windows
                     
                     // Codec settings - Enhanced for 10-bit support
                     "--avcodec-threads=0",            // Auto-detect optimal thread count
@@ -126,7 +123,7 @@ namespace VidLingo.Controls
                     "--clock-synchro=0",
                     
                     // Video rendering - CRITICAL fixes
-                    "--no-video-on-top",              // Don't keep video on top (better for embedding)
+                    "--no-video-on-top",              // Don't keep video on top
                     "--no-skip-frames",               // Don't skip frames
                     "--no-drop-late-frames",          // Don't drop late frames
                     "--swscale-mode=2",               // High quality scaling
