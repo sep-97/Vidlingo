@@ -95,9 +95,9 @@ namespace VidLingo.Controls
                     "--no-osd",                       // No on-screen display
                     "--no-video-deco",                // No window decoration
                     
-                    // CRITICAL: Prevent VLC from creating separate window
+                    // CRITICAL: Force embedded mode
                     "--no-xlib",                      // Don't use X11 (Windows only)
-                    "--no-embedded-video",            // Disable auto-embedding (we set HWND manually)
+                    "--embedded-video",               // MUST enable embedded mode
                     
                     // Explicit plugin path (if available)
                     Directory.Exists(vlcPluginsDir) ? $"--plugin-path={vlcPluginsDir}" : string.Empty,
@@ -107,8 +107,8 @@ namespace VidLingo.Controls
                     "--ffmpeg-hw",                    // Enable FFmpeg HW acceleration
                     "--no-avcodec-hurry-up",          // Don't skip frames for quality
                     
-                    // Video output - Use directdraw for better child window support
-                    "--vout=directdraw",              // DirectDraw is better for child windows
+                    // Video output - Use direct3d11 with proper embedding
+                    "--vout=direct3d11",              // Use Direct3D11 for rendering
                     
                     // Codec settings - Enhanced for 10-bit support
                     "--avcodec-threads=0",            // Auto-detect optimal thread count
